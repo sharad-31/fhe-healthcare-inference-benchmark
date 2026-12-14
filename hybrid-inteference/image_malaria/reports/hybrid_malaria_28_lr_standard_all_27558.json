@@ -1,0 +1,56 @@
+{
+  "scheme": "HYBRID_CKKS_TFHE",
+  "tag": "malaria_28",
+  "dataset": "malaria",
+  "model": "lr",
+  "tfhe_sigmoid": false,
+  "preset": "standard",
+  "split": "all",
+  "sec_per_patient_wall": 0.019324409337925872,
+  "total_sec": 532.5420725345612,
+  "workers": 8,
+  "n": 27558,
+  "auroc_plain": 0.7360649002918933,
+  "auroc_enc": 0.7360674442603992,
+  "acc_plain": 0.6315770375208651,
+  "acc_enc": 0.6312867406923579,
+  "err_mean": 0.0033829447130475344,
+  "err_max": 0.009669568160399655,
+  "err_signed_mean": -6.6123808145292775e-06,
+  "class_flips": 26,
+  "per_split": {
+    "train": {
+      "n": 19324,
+      "auroc_plain": 0.724930928695511,
+      "auroc_enc": 0.7249414749141132,
+      "acc_plain": 0.6264748499275512,
+      "acc_enc": 0.6262678534464914,
+      "err_mean": 0.0033738503310211773,
+      "err_max": 0.009669568160399655,
+      "err_signed_mean": -2.4034644593973468e-05,
+      "class_flips": 20
+    },
+    "val": {
+      "n": 4155,
+      "auroc_plain": 0.7145129102974506,
+      "auroc_enc": 0.7144707167524138,
+      "acc_plain": 0.6113116726835138,
+      "acc_enc": 0.6110709987966305,
+      "err_mean": 0.0033999324393105745,
+      "err_max": 0.00954527791250559,
+      "err_signed_mean": 1.4047139323357167e-05,
+      "class_flips": 3
+    },
+    "test": {
+      "n": 4079,
+      "auroc_plain": 0.8066196416396898,
+      "auroc_enc": 0.8066241016161027,
+      "acc_plain": 0.6763912723706791,
+      "acc_enc": 0.6756557979897033,
+      "err_mean": 0.003408724520758837,
+      "err_max": 0.00954571204377741,
+      "err_signed_mean": 5.4880023966314396e-05,
+      "class_flips": 3
+    }
+  }
+}

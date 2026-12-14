@@ -1,0 +1,24 @@
+\begin{table}[t]\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\caption{Legacy TenSEAL: image-task fidelity. ``Recal.'' is the threshold re-fitted in polynomial space. Plaintext accuracy and AUROC are in Table~\ref{tab:plain}.}\label{tab:ts_img}
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{@{}lllrrrr@{}}\toprule
+\textbf{Variant} & \textbf{Scheme} & \textbf{Preset} & \textbf{Test flips} & \textbf{Flips, recalibrated thr.} & \textbf{Acc. enc.} & \textbf{AUROC enc.}\\\midrule
+CNN & CKKS & precise & 0 & -- & 0.7796 & 0.8568\\
+CNN & CKKS & standard & 2 & -- & 0.7791 & 0.8568\\
+CNN & BFV & precise & 61 & -- & 0.7794 & 0.8561\\
+CNN & BFV & standard & 157 & -- & 0.7779 & 0.8545\\
+CNN & Hybrid & precise & 0 & -- & 0.7796 & 0.8568\\
+CNN & Hybrid & standard & 3 & -- & 0.7789 & 0.8569\\
+LR & CKKS & precise & 0 & -- & 0.6764 & 0.8066\\
+LR & CKKS & standard & 3 & -- & 0.6771 & 0.8066\\
+LR & BFV & precise & 113 & -- & 0.6595 & 0.8054\\
+LR & BFV & standard & 572 & -- & 0.7254 & 0.802\\
+LR & Hybrid & precise & 0 & -- & 0.6764 & 0.8066\\
+LR & Hybrid & standard & 3 & -- & 0.6757 & 0.8066\\
+LR poly-3 & CKKS & standard & 240 & 5 & 0.6426 & 0.8066\\
+LR poly-3 & BFV & precise & 3267 & 3267 & 0.4736 & 0.4971\\
+LR poly-5 & CKKS & precise & 96 & 0 & 0.6627 & 0.8066\\
+LR poly-5 & BFV & deep & 3267 & 3267 & 0.4736 & 0.5022\\
+LR PBS sigmoid & Hybrid & precise & 5 & -- & 0.6771 & 0.8067\\
+LR PBS sigmoid & Hybrid & standard & 5 & -- & 0.6766 & 0.8067\\
+\bottomrule\end{tabular}\end{adjustbox}
+\end{table}

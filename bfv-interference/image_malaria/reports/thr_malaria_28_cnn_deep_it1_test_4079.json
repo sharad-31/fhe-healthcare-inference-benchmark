@@ -1,0 +1,23 @@
+{
+  "scheme": "BFV",
+  "tag": "malaria_28",
+  "dataset": "malaria",
+  "model": "cnn",
+  "preset": "deep",
+  "split": "test",
+  "sign_iters": 1,
+  "threshold_logit": 0.20067069546215088,
+  "scale": 23.12089729309082,
+  "scale_pct": 100.0,
+  "n_overflow": 0,
+  "saturation_input": 0.7293043650436504,
+  "workers": 8,
+  "sec_per_patient_wall": 0.3081343596576037,
+  "total_sec": 1256.8800530433655,
+  "corr_out_vs_logit": NaN,
+  "n": 4079,
+  "class_flips": 2488,
+  "acc_plain": 0.7796028438342731,
+  "acc_enc": 0.4736455013483697,
+  "saturated_fraction": 0.0
+}

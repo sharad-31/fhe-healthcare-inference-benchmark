@@ -1,0 +1,25 @@
+\begin{table}[t]\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\caption{Legacy TenSEAL: feature-major batched image inference on all 27,558 images (2 workers). CPU columns are ms per image; wall seconds per batch $=$ ms per image $\times B$.}\label{tab:ts_batch}
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{@{}llrrrrrrrr@{}}\toprule
+\textbf{Scheme} & \textbf{Model, preset} & \textbf{B} & \textbf{Wall ms/img} & \textbf{Wall s/batch} & \textbf{CPU enc.} & \textbf{CPU eval.} & \textbf{CPU switch} & \textbf{Up MB} & \textbf{Down MB}\\\midrule
+CKKS & CNN, standard & 4096 & 3.37 & 13.8 & 1.27 & 4.55 & -- & 0.068 & 0.00003\\
+CKKS & CNN, deep & 8192 & 7.73 & 63.4 & 2.51 & 12.63 & -- & 0.187 & 0.00015\\
+CKKS & CNN decision, deep & 8192 & 7.85 & 64.3 & 2.51 & 12.76 & -- & 0.187 & 0.00004\\
+CKKS & LR, standard & 4096 & 1.01 & 4.2 & 1.20 & 0.25 & -- & 0.068 & 0.00007\\
+CKKS & LR, precise & 8192 & 1.25 & 10.3 & 1.68 & 0.42 & -- & 0.120 & 0.00012\\
+CKKS & LR poly-3, standard & 4096 & 1.02 & 4.2 & 1.20 & 0.26 & -- & 0.068 & 0.00003\\
+\midrule
+BFV & CNN, standard & 8192 & 4.72 & 38.7 & 1.06 & 7.00 & -- & 0.049 & 0.00006\\
+BFV & CNN, deep & 32768 & 39.22 & 1285.1 & 2.07 & 36.73 & -- & 0.211 & 0.00027\\
+BFV & CNN decision, deep & 32768 & 47.40 & 1553.3 & 2.76 & 44.12 & -- & 0.211 & 0.00027\\
+BFV & LR, standard & 8192 & 1.25 & 10.3 & 1.04 & 0.96 & -- & 0.049 & 0.00006\\
+BFV & LR, precise & 16384 & 1.77 & 28.9 & 1.64 & 0.97 & -- & 0.104 & 0.00013\\
+\midrule
+Hybrid & CNN, standard & 4096 & 4.65 & 19.0 & 1.75 & 6.21 & 0.000 & 0.068 & 0.00003\\
+Hybrid & CNN, precise & 8192 & 7.54 & 61.8 & 2.73 & 11.96 & 0.000 & 0.120 & 0.00007\\
+Hybrid & CNN decision, standard & 4096 & 6.08 & 24.9 & 2.26 & 8.32 & 0.066 & 0.068 & 0.00252\\
+Hybrid & LR, standard & 4096 & 1.76 & 7.2 & 2.27 & 0.49 & 0.000 & 0.068 & 0.00007\\
+Hybrid & LR, precise & 8192 & 2.21 & 18.1 & 3.14 & 0.75 & 0.000 & 0.120 & 0.00012\\
+Hybrid & LR PBS sigmoid, standard & 4096 & 1.84 & 7.6 & 2.27 & 0.48 & 0.081 & 0.068 & 0.00252\\
+\bottomrule\end{tabular}\end{adjustbox}
+\end{table}

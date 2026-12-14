@@ -1,0 +1,358 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[top=0.8in,bottom=0.8in,left=0.75in,right=0.75in]{geometry}
+\usepackage{times}
+\usepackage[compact]{titlesec}
+\titlespacing*{\section}{0pt}{8pt}{3pt}\titlespacing*{\subsection}{0pt}{6pt}{2pt}
+\setlength{\parskip}{0pt}\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}\setlength{\floatsep}{6pt plus 2pt minus 2pt}\setlength{\intextsep}{6pt plus 2pt minus 2pt}
+\usepackage{amsmath,amssymb}
+\usepackage{adjustbox}
+\usepackage{graphicx,booktabs,array,multirow,enumitem,microtype}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{subcaption}
+\usepackage{cite}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\urlstyle{same}
+\setlist{itemsep=2pt,topsep=4pt}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\setcounter{topnumber}{3}\renewcommand{\topfraction}{0.9}\renewcommand{\textfraction}{0.08}\renewcommand{\floatpagefraction}{0.8}
+
+\title{\textbf{Homomorphic Encryption for Clinical Inference:\\[2pt] A Controlled Comparison of BFV, BGV, CKKS, and CKKS-to-FHEW\\[2pt] Scheme Switching on ICU and Pathology Models}}
+\author{Maroti Deshmukh, Swaraj Singh Pal, and Sharad Gupta\\[2pt]
+Department of Computer Science and Engineering\\
+National Institute of Technology Uttarakhand, Srinagar (Garhwal), 246174, India\\
+\texttt{\{maroti, swarajpal, bt24cse030\}@nituk.ac.in}}
+\date{}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+A server can evaluate a trained clinical model on encrypted records only if a homomorphic encryption (HE) scheme is chosen whose arithmetic, error behaviour, and cost suit the model, yet the exact integer schemes (BFV, BGV), the approximate scheme (CKKS), and CKKS combined with FHEW through scheme switching are rarely compared on the same trained models. We apply identical exported weights, validation-tuned thresholds, and patient- or slide-grouped splits to logistic regression (LR) and a shallow square-activation CNN on ten tasks (MIMIC-III and MIMIC-IV length-of-stay $>7$ days, with $12\times10$ and $12\times5$ grids, and NIH Malaria cell images). Two stacks are evaluated: a legacy TenSEAL~0.3.17 study (CKKS, untuned BFV, an emulated CKKS-to-LWE bridge) and a unified OpenFHE~1.6.1 study at the 128-bit classical security level (CKKS, range-tuned BFV, BGV, genuine CKKS-to-FHEW switching, and a bootstrapped ResNet-20 component). In OpenFHE, CKKS changed no test-split decision on any task (largest logit error $7.74\times10^{-5}$); range-tuned BFV showed no modulo-$t$ wrap-around but changed 73--316 test decisions per task through fixed-point rounding, and BGV 98--572. In TenSEAL, untuned BFV wrapped around on Malaria-CNN outliers (maximum logit error 31.28 and 32.20), and a polynomial-sigmoid test on Malaria LR gave constant outputs (AUROC 0.5000) for BFV and BGV while CKKS reproduced the plaintext polynomial. Feature-major batching lowered the time per image on Malaria LR by factors of 51.4 (CKKS), 127.3 (BFV), and 42.1 (BGV). Sign evaluation by CKKS-to-FHEW switching on 256 samples per task changed 52 and 45 decisions, 88.5\% and 91.1\% of them inside the lookup-table bin containing the threshold, at about 450--475~ms per sample. A single-channel bootstrapped ResNet-20 component ran in 8.12~GB, but no full encrypted ResNet-20 inference was completed. All results come from single runs on one machine per stack.
+\end{abstract}
+\noindent\textbf{Keywords:} homomorphic encryption, BFV, BGV, CKKS, FHEW, scheme switching, SIMD batching, encrypted clinical inference, IND-CPA-D
+
+%% =====================================================================
+\section{Introduction}\label{sec:intro}
+\subsection{Research motivation}
+Cloud-hosted clinical decision support evaluates models on longitudinal electronic health records (EHRs) and pathology images~\cite{bos2014medical,kim2018jmir}. Sending plaintext records to a third party creates privacy and regulatory exposure. Fully homomorphic encryption (FHE) lets the client encrypt its input, the server compute the model on the ciphertext, and only the client decrypt the result~\cite{albadawi2022openfhe}. Which scheme to use is not obvious. BFV~\cite{fan2012bfv} and BGV~\cite{brakerski2012bgv} compute exactly on integers modulo a plaintext modulus $t$ but need fixed-point quantization and can wrap around silently. CKKS~\cite{cheon2017ckks} computes approximately on reals with rescaling, but non-polynomial functions must be approximated~\cite{cheon2019comparison}. FHEW/TFHE~\cite{chillotti2020tfhe,chillotti2021pbs} evaluate exact lookup tables (LUTs) by programmable bootstrapping (PBS), and scheme switching~\cite{boura2020chimera,lu2021pegasus} connects them to CKKS at the price of switching cost and a possible IND-CPA-D exposure~\cite{santato2026switch}. A changed class decision, not only a logit error, is what matters clinically, and memory, key size, and latency decide whether a hospital server can host the model.
+
+\subsection{Problem statement}
+Given one trained clinical model, which of BFV, BGV, CKKS, and CKKS-to-FHEW switching reproduces its plaintext decisions, at what cost, and where do the schemes fail? We ask six questions: (Q1) how closely do BFV, BGV, and CKKS agree with plaintext evaluation, measured by logit error and changed decisions; (Q2) does a plaintext modulus chosen from the training logit range avoid BFV wrap-around; (Q3) how do BFV and BGV behave under a polynomial sigmoid; (Q4) how much does SIMD batching reduce time per sample; (Q5) where do decisions change in CKKS-to-FHEW switching and what do switching and lookup cost; (Q6) can a bootstrapped CKKS component of ResNet-20 run within the memory of the test machine.
+
+\subsection{Research gap}
+Prior encrypted-inference studies report one scheme, one model, and one dataset, often with different libraries and hardware~\cite{giladbachrach2016cryptonets,lee2022resnet20,kim2018jmir}; FHE benchmarks time primitive operations rather than the decisions of a trained model~\cite{jiang2022fhebench}. We found no study that holds weights, thresholds, and splits constant across BFV, BGV, CKKS, and genuine CKKS-to-FHEW switching on both tabular EHR and imaging tasks while auditing key separation (our survey is not exhaustive).
+
+\subsection{Contributions}
+\begin{enumerate}
+\item A controlled comparison of BFV, BGV, CKKS, and CKKS-to-FHEW on identical trained LR and CNN models, thresholds, and splits over ten clinical tasks, in two software stacks (TenSEAL 0.3.17 and OpenFHE 1.6.1).
+\item A range-aware plaintext-modulus selection for BFV, with an analysis of why integer polynomial sigmoids collapse in BFV and BGV in our configurations.
+\item A per-sample versus feature-major batching analysis, a decision-level audit of CKKS-to-FHEW lookup-table bins, a bootstrapped ResNet-20 component benchmark, and a record of every negative and unsuccessful finding.
+\end{enumerate}
+Section~\ref{sec:related} reviews related work, Section~\ref{sec:framework} the framework and methodology, Section~\ref{sec:setup} the experimental setup and protocol, Section~\ref{sec:results} all results, and Sections~\ref{sec:discussion}--\ref{sec:conclusion} discussion, limitations, validity, ethics, future work, and conclusions.
+
+%% =====================================================================
+\section{Related Work}\label{sec:related}
+\begin{table}[t]\centering\scriptsize
+\caption{Representative related work.}\label{tab:related}
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{@{}L{3.3cm}L{3.3cm}L{4.4cm}L{4.4cm}@{}}
+\toprule
+\textbf{Work} & \textbf{Approach} & \textbf{Strength} & \textbf{Limitation} \\\midrule
+CryptoNets~\cite{giladbachrach2016cryptonets} & Leveled HE, square activations & Non-interactive inference without activation approximation & Shallow networks, square activation only\\
+LoLa~\cite{brutzkus2019lola}, CHET~\cite{dathathri2019chet}, EVA~\cite{dathathri2020eva} & SIMD packing, CKKS compilers & Automatic rescaling, lower latency & CKKS only; no integer or hybrid comparison\\
+Lee et al.~\cite{lee2021minimax,lee2022resnet20} & RNS-CKKS bootstrapping, minimax ReLU & 20-layer ResNet-20 inference & High-memory servers, long runtimes\\
+FHE-DiNN~\cite{bourse2018fhedinn}, Concrete-ML~\cite{stoian2023concrete} & TFHE PBS & Arbitrary univariate LUTs with noise refresh & High per-neuron latency\\
+CHIMERA~\cite{boura2020chimera}, PEGASUS~\cite{lu2021pegasus} & RLWE-to-LWE switching & SIMD linear algebra plus non-polynomial LUTs & Switching overhead; PEGASUS not IND-CPA-D secure~\cite{santato2026switch}\\
+Liu et al.~\cite{liu2021sign}, Santato and Zanotto~\cite{santato2026switch} & Large-precision FHEW sign; IND-CPA-D analysis & CKKS-to-FHEW sign in OpenFHE; formal attack & Key-recovery surface if switched outputs leak\\
+GAZELLE~\cite{juvekar2018gazelle}, DELPHI~\cite{mishra2020delphi}, Cheetah~\cite{huang2022cheetah} & MPC--HE hybrids & Avoid FHE bootstrapping & Interactive rounds\\
+Kim et al.~\cite{kim2018jmir}, Blatt et al.~\cite{blatt2020pnas}, FHEBench~\cite{jiang2022fhebench} & Clinical HE; primitive benchmarks & Medical LR, GWAS, operation timings & No controlled cross-scheme decision-level comparison\\
+\bottomrule\end{tabular}\end{adjustbox}\end{table}
+Approximate RLWE inference grew from CKKS~\cite{cheon2017ckks} through SEAL~\cite{seal2020}, TenSEAL~\cite{benaissa2021tenseal}, nGraph-HE~\cite{boemer2019ngraphhe}, Faster CryptoNets~\cite{chou2018faster}, and CryptoDL~\cite{hesamifard2017cryptodl}, using SIMD slot packing~\cite{smart2014simd} and polynomial activations~\cite{cheon2019comparison}. Exact-LUT approaches include TFHE~\cite{chillotti2020tfhe}, SHE~\cite{lou2019she}, TT-TFHE~\cite{benamira2023tttfhe}, and CKKS-to-TFHE activation pipelines~\cite{njungle2025activate}. The datasets are MIMIC-III~\cite{johnson2016mimic3}, MIMIC-IV~\cite{johnson2023mimic4}, and NIH Malaria~\cite{rajaraman2018malaria}; the cohort construction follows clinical-time-series benchmarking practice~\cite{harutyunyan2019mimicbench}. We do not propose a new protocol.
+
+%% =====================================================================
+\section{Proposed Framework and Methodology}\label{sec:framework}
+\subsection{System architecture and threat model}
+Figure~\ref{fig:arch} shows the pipeline. The client generates the secret, public, relinearization, rotation (when needed), and switching/bootstrapping keys, packs and encrypts inputs, and decrypts the output. The server holds the serialized public context, public and evaluation keys, and plaintext weights; the \texttt{ServerEvaluator} class of the OpenFHE backend is built only from a serialized public bundle, and a standalone check (squaring the values 2 and $-3$ on a CKKS ciphertext) was decrypted on the client side. In the benchmark scripts, however, encryption, evaluation, and decryption run in one process with one context, so separation holds by code structure and not by process boundary; in the legacy TenSEAL code the secret key is present in the evaluating process.
+
+The adversary is a semi-honest server that follows the protocol but tries to learn features or predictions from ciphertexts, keys, and the circuit structure (feature count, batch size, timing, which are not hidden). Model confidentiality is not a goal; malicious servers and side channels are out of scope. A client that decrypts a logit learns a score, not only a class; encrypted thresholding tries to reduce this (Section~\ref{sec:res_tsdec}).
+\begin{figure}[t]\centering\includegraphics[width=0.95\textwidth]{figures/fig_architecture.png}
+\caption{Client--server pipeline of the OpenFHE stack for CKKS, BFV, BGV, and CKKS-to-FHEW.}\label{fig:arch}\end{figure}
+
+\subsection{Scheme formulations}
+Let $N$ be the ring degree, $Q$ the ciphertext modulus, and $t$ the plaintext modulus. Table~\ref{tab:compare} summarizes the four approaches.
+\begin{table}[t]\centering\scriptsize
+\caption{Properties of the four approaches in the configurations of this study.}\label{tab:compare}
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{@{}L{2.6cm}L{3.1cm}L{3.1cm}L{3.2cm}L{3.3cm}@{}}
+\toprule & \textbf{BFV} & \textbf{BGV} & \textbf{CKKS} & \textbf{CKKS-to-FHEW}\\\midrule
+Message space & Integers mod $t$ & Integers mod $t$ & Approximate reals & CKKS reals, then LWE ciphertexts with plaintext space $p$\\
+Slots per ciphertext & $N$ & $N$ & $N/2$ & $N/2$ (CKKS); one per LWE ciphertext\\
+Main deviation from plaintext & Rounding; wrap-around beyond $t/2$ & Rounding; wrap-around beyond $t/2$ & Encoding, rescaling, noise & CKKS error, LUT quantization, LWE noise\\
+Scale management & User-chosen; scales multiply & User-chosen; modulus switching controls noise & Rescaling per multiplication & As CKKS before switching\\
+Non-polynomial functions & Polynomial approximation & Polynomial approximation & Polynomial approximation & LUT by functional bootstrapping\\
+\bottomrule\end{tabular}\end{adjustbox}\end{table}
+
+\paragraph{CKKS.} Decryption gives $\langle\mathrm{ct},\mathrm{sk}\rangle=\Delta m+e \pmod{q_\ell}$ with $|e|\ll\Delta$; each multiplication squares the scale and a rescaling removes one prime. Sigmoid is approximated by odd least-squares polynomials $\hat\sigma_d(z)=\tfrac12+\sum_{k=0}^{(d-1)/2}a_{2k+1}z^{2k+1}$, $d\in\{3,5\}$.
+\paragraph{BFV and BGV.} Inputs and weights are quantized as $\lfloor s_xx\rceil$ and $\lfloor s_ww\rceil$. A depth-1 LR logit has scale $s_xs_w$; the depth-3 CNN logit has $s_{\mathrm{tot}}=(s_xs_w)^2s_w$, and the result is exact only if $|z|\,s_{\mathrm{tot}}<t/2$ for every sample. Wrap-around shifts a decoded logit by $t/s_{\mathrm{tot}}$. A degree-$d$ polynomial needs scale of order $s^d$. BGV modulus switching lowers $Q$ and leaves $t$ unchanged, so the same bound governs BGV. Biases are encoded at the scale of the term they join.
+\paragraph{CKKS-to-FHEW.} Slots are extracted as LWE ciphertexts and a LUT (sign or sigmoid) is applied by functional bootstrapping over $[-B,B)$ with plaintext precision $p$, giving LUT bins of width $\delta=2B/p$.
+
+\subsection{Feature-major SIMD batching}
+Per-sample packing places the features of one record in one ciphertext (an im2col layout for the CNN) and needs rotate-and-sum with Galois keys. Feature-major batching uses one ciphertext per feature, with slot $s$ holding that feature of sample $s$ (Figs.~\ref{fig:toy}--\ref{fig:batchflow}); dot products and convolutions become ciphertext--plaintext multiplications and additions with no rotation. Batch size is $B\le N/2$ for CKKS and $B\le N$ for BFV/BGV. A batch of $B$ samples of time $T$ costs $T/B$ per sample but the first sample waits for the whole batch (Fig.~\ref{fig:life}); all samples share one key and one scale; and in hybrid switching each of the $B$ logits must be switched and bootstrapped individually (Fig.~\ref{fig:hybemu}). For the Malaria CNN (four $7{\times}7$ kernels, stride 3, 64 windows of 49 taps, 256-input readout) Table~\ref{tab:opcounts} gives the operation counts.
+\begin{figure}[t]\centering
+\begin{subfigure}{0.49\textwidth}\includegraphics[width=\textwidth]{figures/g_toy.png}\caption{Toy layouts (3 features, 4 slots).}\label{fig:toy}\end{subfigure}
+\begin{subfigure}{0.49\textwidth}\includegraphics[width=\textwidth]{figures/g_batchmat.png}\caption{Sample matrix to 784 ciphertexts.}\label{fig:batchmat}\end{subfigure}
+\caption{Per-sample packing versus feature-major batching.}\end{figure}
+\begin{figure}[t]\centering\includegraphics[width=0.85\textwidth]{figures/g_batchflow.png}
+\caption{Image CNN under per-sample im2col packing (a) and feature-major batching (b); orange operations need rotations and Galois keys.}\label{fig:batchflow}\end{figure}
+\begin{table}[t]\centering\small
+\caption{Operation counts for the $28{\times}28$ image CNN.}\label{tab:opcounts}
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{@{}llll@{}}\toprule\textbf{Step}&\textbf{Per sample (im2col)}&\textbf{Per batch (feature-major)}&\textbf{Per sample in batch}\\\midrule
+Convolution (4 kernels)&4 matrix products (ct--pt)&12,544 ct--pt mults and adds&$12{,}544/B$\\
+Square&4 ct--ct mults&256 ct--ct mults&$256/B$\\
+Read-out&4 dot products (rotate-and-sum)&256 ct--pt mults and adds&$256/B$\\
+Rotations&in every dot product&0&0\\
+Ciphertexts uploaded&1&784&$784/B$\\
+Switch (hybrid decision)&1 value&$B$ values&1 value\\\bottomrule\end{tabular}\end{adjustbox}\end{table}
+\begin{figure}[t]\centering\includegraphics[width=0.8\textwidth]{figures/g_lifecycle.png}
+\caption{Life cycle of one batch: cost per sample is the span divided by $B$, while the first sample experiences the whole span.}\label{fig:life}\end{figure}
+
+\subsection{Decisions, polynomial sigmoid, and encrypted threshold}
+The CNN returns a logit and the client applies the exact sigmoid. A prediction is positive when $z\ge t_\tau=\ln\frac{\tau}{1-\tau}$. For the image LR, a variant evaluates the sigmoid under encryption by a degree-3 (standard) or degree-5 (precise) polynomial; because the polynomial differs from the sigmoid, both the original and a threshold recalibrated in polynomial space are evaluated. The encrypted threshold folds $t_\tau$ into the bias and a scale $s$ (the maximum, 99th or 95th percentile of $|z-t_\tau|$ on training data) into the weights, so the server computes $u=(z-t_\tau)/s$ and applies $f(u)=1.5u-0.5u^3$ twice in CKKS (deep preset: three levels for the model plus two per iteration) and once in BFV; an input with $|u|>\sqrt3\approx1.732$ \emph{overflows} the valid range, and an output with $|y|\ge0.9$ is \emph{saturated}. In the hybrid, $u$ is mapped through an (emulated) PBS sign table. Non-saturated outputs are monotone in the score and so still reveal it.
+
+\subsection{Testable predictions}
+Before the experiments we stated six predictions: \textbf{P1} CKKS fidelity is limited by $\Delta$ and rescaling noise and improves with larger $\Delta$ and $N$; \textbf{P2} BFV/BGV fidelity is limited by quantization scale and overflow, not by ciphertext noise, and does not improve with $N$ alone; \textbf{P3} BFV/BGV cannot evaluate polynomial sigmoids or sign polynomials unless $t$ exceeds the grown scale, whereas CKKS can up to approximation bias; \textbf{P4} hybrid exact-logit inference equals CKKS and decision mode adds LUT-quantization flips near the threshold; \textbf{P5} feature-major batching removes rotations and lowers cost per sample while raising request latency; \textbf{P6} at equal $N$ BFV/BGV pack twice as many samples as CKKS, and hybrid switching cost grows with $B$. Section~\ref{sec:discussion} checks them.
+
+%% =====================================================================
+\section{Experimental Setup and Evaluation Protocol}\label{sec:setup}
+\subsection{Datasets and preprocessing}
+All schemes use the same exported weights and thresholds and fixed 70/15/15 splits (Table~\ref{tab:data}). Tabular cohorts are first ICU stays of adults ($\ge18$ years) with length of stay $\ge48$~h; the target is a stay $>7$ days. The first 48~h are averaged in twelve 4-hour bins over ten vitals (heart rate, respiratory rate, SpO$_2$, systolic, diastolic and mean blood pressure, temperature, GCS motor score, FiO$_2$, glucose; the $12{\times}5$ grid keeps the first five). Implausible values are set missing, missing bins forward-filled, remaining gaps filled with training means, values standardized with training statistics and clipped to $\pm5$. Static covariates are age, sex, one-hot admission type and first care unit, and 24-h means of five vitals (15 features in MIMIC-III, 32 in MIMIC-IV; Fig.~\ref{fig:tab2mat}). Splits are at patient level (MIMIC) and slide-group level (Malaria, 201 groups; slide identifiers not confirmed as patient identifiers). Malaria images are resized to $28{\times}28$ grayscale (Lanczos), scaled to $[0,1]$, standardized with training mean 0.4653 and standard deviation 0.2789, and clipped to $\pm5$; no augmentation is applied (Fig.~\ref{fig:img2col}). MIMIC data are credentialed and not redistributed. The ResNet-20 benchmark uses CIFAR-10 (Section~\ref{sec:res_resnet}).
+\begin{table}[t]\centering\scriptsize
+\caption{Datasets, splits, and encrypted input size per batch of one OpenFHE CKKS context. Ciphertexts per batch equal the number of input features (upload divided by about 1.25~MB).}\label{tab:data}
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{@{}lrrrrrrr@{}}\toprule
+\textbf{Task}&\textbf{Samples}&\textbf{Train / val. / test}&\textbf{Pos.\ (all)}&\textbf{Pos.\ (test)}&\textbf{Static}&\textbf{Ct.\ / batch}&\textbf{Upload (MB)}\\\midrule
+NIH Malaria $28{\times}28$&27,558&19,324 / 4,155 / 4,079 (142 / 31 / 28 groups)&50.00\%&52.6\%&--&784&980.91\\
+MIMIC-III $12{\times}10$&22,536&15,776 / 3,380 / 3,380&25.13\%&25.68\%&15&135&168.91\\
+MIMIC-III $12{\times}5$&22,536&15,776 / 3,380 / 3,380&25.13\%&25.68\%&15&75&93.84\\
+MIMIC-IV $12{\times}10$&35,794&25,056 / 5,369 / 5,369&23.23\%&22.76\%&32&152&190.18\\
+MIMIC-IV $12{\times}5$&35,794&25,056 / 5,369 / 5,369&23.23\%&22.76\%&32&92&115.11\\\bottomrule\end{tabular}\end{adjustbox}\end{table}
+\begin{figure}[t]\centering
+\begin{subfigure}{0.49\textwidth}\includegraphics[width=\textwidth]{figures/g_tab2mat.png}\caption{ICU stay to $12{\times}10$ matrix and static vector.}\label{fig:tab2mat}\end{subfigure}
+\begin{subfigure}{0.49\textwidth}\includegraphics[width=\textwidth]{figures/g_img2col.png}\caption{Malaria image to $64{\times}64$ im2col matrix.}\label{fig:img2col}\end{subfigure}
+\caption{Conversion of records into model inputs.}\end{figure}
+
+\subsection{Models}
+Table~\ref{tab:models} lists the models. The tabular LR flattens the grid and concatenates the static vector (the same information the CNN receives). The tabular hybrid CNN applies four $3{\times}N$ kernels along the 12 bins (10 windows), squares, reads out 40 values with one linear unit, and adds a linear static branch: $h_{c,k}=(b_c+\sum K_{c,i,j}x_{k+i-1,j})^2$, $z=\sum w_{c,k}h_{c,k}+b_f+v^\top s+b_s$. The image CNN is Conv$(1{\to}4,7{\times}7,\text{stride }3)\to$ square $\to$ FC$(256{\to}1)$. Thresholds were tuned on the validation split. A static-only LR is kept as a plaintext reference. Training was done before this study and is not part of the data bundle.
+\begin{table}[t]\centering\scriptsize
+\caption{Models (identical for all schemes). Configurations in the order MIMIC-III $12{\times}10$, $12{\times}5$, MIMIC-IV $12{\times}10$, $12{\times}5$.}\label{tab:models}
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{@{}L{2.2cm}L{4.6cm}L{3.0cm}L{4.6cm}c@{}}\toprule
+\textbf{Model}&\textbf{Architecture}&\textbf{Inputs / parameters}&\textbf{Training; thresholds}&\textbf{Depth}\\\midrule
+Tabular LR&Flattened grid + static $\to$ 1 logit&135/75/152/92 inputs; weights = inputs+1 (136/76/153/93)&scikit-learn L2, $C{=}0.001$; $\tau$ 0.27/0.24/0.22/0.25&1\\
+Tabular hybrid CNN&Conv $4{\times}(3{\times}N)\to$ square $\to$ FC(40$\to$1) + linear static&181/121/198/138 parameters&Adam (lr $10^{-3}$, wd $10^{-3}$), batch 256, class-weighted CE, early stop on val.\ AUROC; 60/60/23/45 epochs; $\tau$ 0.43/0.47/0.51/0.49&3\\
+Image LR&784 pixels $\to$ 1 logit&785&scikit-learn L2, $C{=}1.0$; $\tau$ 0.36&1\\
+Image CNN&Conv(1$\to$4, $7{\times}7$, stride 3) $\to$ square $\to$ FC(256$\to$1)&457&Adam, batch 128, CE, 36 epochs; $\tau$ 0.55&3\\\bottomrule\end{tabular}\end{adjustbox}\end{table}
+
+\subsection{Cryptographic configurations}
+\textbf{Legacy TenSEAL~0.3.17 (SEAL~3.6).} Presets in Table~\ref{tab:tspresets}; the BFV coefficient modulus was left at the library default, the BFV ``depth'' field was not used, and the hybrid is an \emph{emulation}: \texttt{ckks\_to\_lwe()} adds a random mask, decrypts the CKKS value with the secret key, LWE-encrypts it ($n{=}630$, $q{=}2^{32}$, noise $\sigma{=}2^{-15}$), and \texttt{tfhe\_pbs\_lut()} LWE-decrypts and applies the table to the plaintext phase quantized to $2N_{\mathrm{LUT}}$ bins ($N_{\mathrm{LUT}}{=}1024$; input resolution $\mathrm{bound}/2048$, bound 32 for MIMIC and 4 for the image decision). There is no blind rotation, bootstrapping key, or key switching (Fig.~\ref{fig:hybemu}).
+\begin{table}[t]\centering\scriptsize
+\caption{TenSEAL presets. Totals are below the 128-bit limits of 218 / 438 / 881 bits (N=8,192 / 16,384 / 32,768) as an arithmetic check, not a security analysis. BFV moduli were not set.}\label{tab:tspresets}
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{@{}llrrlll@{}}\toprule\textbf{Scheme}&\textbf{Preset}&$N$&\textbf{Slots}&\textbf{Coeff.\ modulus bits / plain modulus}&\textbf{Scale}&\textbf{Levels}\\\midrule
+CKKS&standard&8,192&4,096&50,30,30,30,50 (190)&$2^{30}$&3\\
+CKKS&precise&16,384&8,192&60,4$\times$40,60 (280)&$2^{40}$&4\\
+CKKS&deep&16,384&8,192&60,7$\times$40,60 (400)&$2^{40}$&7\\
+CKKS&deeper&32,768&16,384&60,9$\times$40,60; defined, not run&$2^{40}$&9\\
+BFV&standard&8,192&8,192&$t{=}1{,}073{,}872{,}897$ (31 bit)&$s_x{=}s_w{=}32$&--\\
+BFV&precise&16,384&16,384&$t{=}1{,}099{,}511{,}922{,}689$ (41 bit)&128&--\\
+BFV&deep&32,768&32,768&$t{=}1{,}125{,}899{,}908{,}022{,}273$ (51 bit)&32&--\\
+Hybrid&std./prec.&as CKKS&as CKKS&CKKS as above; LWE $n{=}630$, $q{=}2^{32}$, LUT 1024&as CKKS&3 (+ switch)\\\bottomrule\end{tabular}\end{adjustbox}\end{table}
+\begin{figure}[t]\centering\includegraphics[width=0.9\textwidth]{figures/g_hyb.png}
+\caption{Legacy hybrid: both red steps use secret keys in the same process (functional emulation of PBS).}\label{fig:hybemu}\end{figure}
+
+\textbf{Unified OpenFHE~1.6.1.} All contexts use \texttt{HEStd\_128\_classic}, and $(N,\log_2Q)$ was compared with the maximum $\log_2Q$ of the standard~\cite{albrecht2018standard} (218 at $N{=}8{,}192$, 438 at $16{,}384$). Configurations: \emph{CKKS standard}: depth 3, 30-bit scaling modulus, 50-bit first modulus, $N{=}16{,}384$, $\log_2Q{=}159.09$; \emph{BFV precise, tuned}: $t{=}35{,}184{,}372{,}121{,}601$ (46 bit), depth 3, 60-bit scaling modulus, $N{=}16{,}384$, $\log_2Q{=}300.0$, scales $s_x{=}s_w{=}64$ (LR) and $32$ (CNN); \emph{BGV precise}: $t{=}1{,}073{,}872{,}897$ (31 bit), depth 3, $\log_2Q{=}214.0$, scales 32 (LR) and 16 (CNN), library-default modulus switching and noise-scale-degree tracking; \emph{CKKS-to-FHEW}: CKKS depth 3, 40-bit scaling modulus, 50-bit first modulus, $N{=}16{,}384$, FHEW set \texttt{STD128} ($N_{\mathrm{LWE}}{=}1305$, $q_{\mathrm{LWE}}{=}2048$), $p{=}8$. The BFV and BGV scales differ, so BFV-versus-BGV comparisons combine scheme and parameter effects. The BFV tuning rule picks $t$ and $(s_x,s_w)$ so that $s_{\mathrm{tot}}\max|z_{\mathrm{train}}|<t/2$ with margin (Section~\ref{sec:res_wrap}). Batch sizes: $B{=}N/2{=}8{,}192$ (CKKS) and $B{=}N{=}16{,}384$ (BFV, BGV).
+
+\subsection{Software, hardware, and run policy}
+\textbf{TenSEAL stack:} AMD Ryzen~7~260 (8 cores/16 threads), 23--24~GB RAM, Windows~11, Python~3.12.7, TenSEAL~0.3.17; plaintext training with PyTorch~2.12.0 on an RTX~5050 laptop GPU; 8 worker processes for per-sample runs and 2 for batched runs; keys random per worker (LWE key seed 42 in the hybrid). \textbf{OpenFHE stack:} OpenFHE Python package 1.6.1 (\texttt{openfhe==1.6.1.0.24.4}) on Ubuntu~24.04 under WSL2 (memory limit about 11.5~GB), with NumPy, pandas, scikit-learn; the processor and thread settings were not recorded. Every configuration was run once (training seed 42, one key set).
+
+\subsection{Metrics and experiment list}
+\emph{Logit error} $|\hat z-z|$ (max and mean; whole cohort unless stated; probability domain for polynomial-sigmoid rows). \emph{Class flip}: a sample whose encrypted decision differs from the plaintext decision at the same threshold, $\mathrm{Flip}_i=\mathbb I[(\hat z_i\ge t_\tau)\ne(z_i\ge t_\tau)]$; a flip can occur only if the plaintext logit lies within the error of the threshold. \emph{AUROC} and flips are reported on the test split unless stated. \emph{Time per sample} is encryption plus evaluation plus decryption over all samples (OpenFHE: all splits); upload and download are serialized sizes for the first batch. \emph{Saturation} and \emph{overflow} are defined above. The experiments (Fig.~\ref{fig:flow}) were: (E1) plaintext baselines; (E2) TenSEAL fidelity on 8 MIMIC tasks and the Malaria tasks, including polynomial sigmoid and encrypted decisions; (E3) TenSEAL cost and batching; (E4) OpenFHE batched inference on 10 tasks; (E5) OpenFHE polynomial sigmoid; (E6) OpenFHE per-sample versus batched timing (500 Malaria LR test images); (E7) CKKS-to-FHEW switching (256 samples); (E8) bootstrapped ResNet-20 component. For E5, a degree-3 or -5 least-squares sigmoid fit on $[-8,8]$ was evaluated on Malaria LR (CKKS depth-7 preset; BFV and BGV depth 5 with $s_x{=}s_w{=}4$ and coefficient scale 4; planned final scale $c_s(s_xs_w)^d$). For E7, the first 256 test samples of each of Malaria CNN and MIMIC-IV $12{\times}10$ CNN were used: the centered logit (plaintext logit minus threshold logit) was clamped to $\pm3.8$ (95\% of $B{=}4.0$), encrypted in CKKS batches of 32 slots, switched to LWE, evaluated by a sign LUT and by a sigmoid LUT, and decrypted by the client; with $p{=}8$ over $[-4,4)$ the bin width is 1.0 and the \emph{threshold bin} is $|\text{centered logit}|\le0.5$. The input is the plaintext-computed logit; the CNN was not evaluated homomorphically in E7. For E8, ResNet-20 was trained on CIFAR-10 (60 epochs, SGD momentum 0.9, lr 0.1 cosine, weight decay $5{\times}10^{-4}$, batch 256, crop and flip, seed 42; BatchNorm folded into convolutions; ReLU as degree-7 Chebyshev on $[-12,12]$), and a bootstrapped CKKS context ($N{=}65{,}536$, depth 20, 4,096 slots, 59-bit scaling modulus, level budget $[3,3]$) evaluated, for the first exported test image, a $3{\times}3$ convolution from 3 to 1 channels with plaintext masks and rotations, the polynomial ReLU, and one bootstrapping, compared with plaintext evaluation of the same polynomial.
+\begin{figure}[t]\centering\includegraphics[width=0.85\textwidth]{figures/g_flow.png}
+\caption{Comparison flow: theory predictions tested by three experimental stages and checked in a fourth.}\label{fig:flow}\end{figure}
+
+%% =====================================================================
+\section{Results}\label{sec:results}
+\subsection{Plaintext baselines (E1)}
+\input{gen/plain.tex}
+Table~\ref{tab:plain} fixes the reference for every encrypted run. Accuracy is secondary on the imbalanced ICU tasks: always predicting a stay of seven days or less scores 0.7432 (MIMIC-III) and 0.7724 (MIMIC-IV), and no model reaches either (best: MIMIC-IV $12{\times}10$ CNN, 0.7499). The temporal grid adds $+0.031$ to $+0.117$ AUROC over the static-only LR, and the CNN adds a further $+0.005$ to $+0.018$ over the grid LR; the interval of the CNN gain contains zero for both MIMIC-III grids and excludes zero for both MIMIC-IV grids. The LR has a higher AUPRC than the CNN on MIMIC-III $12{\times}10$ (0.4534 versus 0.4463), and $12{\times}10$ beats $12{\times}5$ for both models. All MIMIC-III models predict many stays positive (the CNN 1,866 of 3,380 against 25.7\% prevalence). MIMIC-III AUROC (0.64--0.69) is below MIMIC-IV (0.69--0.79), consistent with low vital-sign coverage (39\% of stays with a blood pressure, 44\% with a GCS score, versus 99.6\% and 99.8\% in MIMIC-IV), although coverage and static-feature count were not separated. On Malaria the CNN improves every metric except recall: AUROC $+0.0502$, accuracy $+0.103$, F1 $+0.050$ (Table~\ref{tab:malsplit}, Fig.~\ref{fig:mal}). The test set is 52.6\% positive (majority baseline 0.526). Image estimates are sensitive to the split (Table~\ref{tab:malsplit}).
+\begin{table}[t]\centering\small
+\caption{Malaria plaintext: split sensitivity of AUROC and test confusion counts (rows: true class; 1,932 uninfected, 2,147 parasitized test images).}\label{tab:malsplit}
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{@{}lrrrrrrrrr@{}}\toprule\textbf{Model}&\textbf{Val.\ AUROC}&\textbf{Test}&\textbf{All}&\textbf{TN}&\textbf{FP}&\textbf{FN}&\textbf{TP}&\textbf{FPR}&\textbf{FNR}\\\midrule
+LR&0.7145&0.8066&0.7361&712&1,220&100&2,047&63.1\%&4.7\%\\
+CNN&0.8178&0.8568&0.8318&1,312&620&279&1,868&32.1\%&13.0\%\\\bottomrule\end{tabular}\end{adjustbox}\end{table}
+\begin{figure}[t]\centering\includegraphics[width=0.95\textwidth]{figures/m_malaria.png}
+\caption{Malaria test results: (a) LR versus CNN metrics ($y$ from 0.5), (b) CNN and (c) LR confusion matrices.}\label{fig:mal}\end{figure}
+
+\subsection{Cryptographic parameters and key sizes}\label{sec:res_keys}
+\begin{table}[t]\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\caption{OpenFHE parameters and serialized key sizes. Max.\ $\log_2Q$ is the 128-bit classical bound for the ring degree. Rotation key sizes are for indices 1, 2, 4 (hybrid: as returned by the profiling script). FHEW bootstrapping and switching keys were recorded as 0.0~MB, which is taken as not measured. $^a$Profiled but not used in the benchmarks.}\label{tab:params}
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{@{}lrrrrrrrrrr@{}}\toprule\textbf{Configuration}&$N$&$\log_2Q$&\textbf{Max.}&$t$ \textbf{bits}&\textbf{Secret}&\textbf{Public}&\textbf{EvalMult}&\textbf{Rotation}&\textbf{Keygen}&\textbf{RSS}\\&&&$\log_2Q$&&(MB)&(MB)&(MB)&(MB)&(s)&(MB)\\\midrule
+CKKS standard&16,384&159.09&438&--&0.63&1.25&3.50&10.50&0.083&187.0\\
+CKKS precise$^a$&16,384&239.09&438&--&0.75&1.50&9.51&28.51&0.086&218.0\\
+BFV standard, tuned$^a$&8,192&200.00&218&31&0.25&0.50&11.51&34.51&0.033&220.9\\
+BFV precise, tuned&16,384&300.00&438&46&0.63&1.25&17.76&53.27&0.097&256.2\\
+BGV standard$^a$&16,384&159.32&438&17 ($t{=}65{,}537$)&0.63&1.25&21.26&63.78&0.079&277.3\\
+BGV precise&16,384&214.00&438&31&0.63&1.25&25.26&75.78&0.091&301.2\\
+Hybrid CKKS--FHEW (8-slot profile)&16,384&189.09&438&--&1.39&2.00&4.75&24.76&0.433&278.4\\\bottomrule\end{tabular}\end{adjustbox}\end{table}
+All seven profiled parameter sets lie within the 128-bit bounds (Table~\ref{tab:params}). For the three benchmarked schemes the public key is 1.25~MB; the evaluation key is 3.50~MB (CKKS), 17.76~MB (BFV), and 25.26~MB (BGV), and rotation keys 10.50, 53.27, and 75.78~MB. Differences reflect both scheme and the chosen $\log_2Q$ (159.09, 300.0, 214.0). Key generation took 0.033--0.433~s, longest for the hybrid context. In the TenSEAL stack, no key size or memory was measured, and the BFV security level and noise budget were not verified. Modulus consumption per level of the TenSEAL CKKS presets is shown in Fig.~\ref{fig:modchain} (standard: 140, 110, 80, 50 bits after fresh/conv/square/dot; precise: 220, 180, 140, 100).
+\begin{figure}[t]\centering\includegraphics[width=0.6\textwidth]{figures/m_modchain.png}
+\caption{Ciphertext modulus bits remaining after each multiplicative level in the TenSEAL CKKS presets: (a) standard, (b) precise.}\label{fig:modchain}\end{figure}
+
+\subsection{Legacy TenSEAL: fidelity on the tabular tasks (E2)}\label{sec:res_tsfid}
+\input{gen/ts_flips.tex}
+\input{gen/ts_mean.tex}
+At the precise preset, the summed test flips over the eight MIMIC tasks were 1 (CKKS), 256 (BFV), and 0 (emulated hybrid); at the standard preset they were 90, 1,166, and 79 (Table~\ref{tab:ts_flips}). CKKS error falls from $\sim10^{-2}$ (standard) to $\sim10^{-5}$ (precise) (Table~\ref{tab:ts_mean}, Fig.~\ref{fig:tserr}); BFV error is the largest of the three at both presets and is smaller at the precise preset because its scale is larger; the hybrid exact-logit rows track CKKS, as expected since they decrypt directly and evaluate the same circuit. AUROC changes are at most $10^{-4}$ for CKKS and the hybrid and up to $0.0068$ (MIMIC-III $12{\times}10$ LR) for BFV. Over the whole cohort the pattern is the same (Table~\ref{tab:ts_all}).
+\input{gen/ts_all.tex}
+\input{gen/ts_ckks.tex}
+For CKKS (Table~\ref{tab:ts_ckks}), the precise preset gives maximum logit errors of $1.7\times10^{-5}$--$3.2\times10^{-5}$ (LR) and $8.5\times10^{-5}$--$1.1\times10^{-4}$ (CNN), and one changed decision in total (LR, MIMIC-IV $12{\times}10$, whose plaintext logit lay within $3.2\times10^{-5}$ of the threshold $t_\tau\approx-1.266$); no CNN decision changed. At the standard preset errors are $2.7\times10^{-3}$--$8.0\times10^{-3}$ (LR) and $1.1\times10^{-2}$--$1.8\times10^{-2}$ (CNN) and 6--20 test decisions changed per run (0.13\%--0.41\% of test stays); AUROC moved by at most $1.3\times10^{-4}$. The ``in band'' counts (14--84 test stays at the standard preset, at most one at the precise preset) always exceed the flips, so the number of flips is bounded by how many stays sit near the threshold; neither LR nor CNN is systematically more fragile (LR flips more on both MIMIC-IV grids, 12 versus 7 and 20 versus 17, and less on both MIMIC-III grids), and counts are key-specific. The CNN error is two to five times the LR error at the same preset. Figure~\ref{fig:errdist} shows the error distributions, Fig.~\ref{fig:whyflip} that a sample flips only when its logit lies closer to the threshold than the (nearly constant, key-dependent) error offset, and Fig.~\ref{fig:roc} that ROC curves coincide for plaintext and encrypted inference.
+\begin{figure}[t]\centering\includegraphics[width=0.8\textwidth]{figures/g_err.png}
+\caption{TenSEAL: maximum logit error on the test split per scheme and preset (circles: eight MIMIC configurations; diamond: image CNN; square: image LR).}\label{fig:tserr}\end{figure}
+\begin{figure}[t]\centering\includegraphics[width=0.95\textwidth]{figures/m_errdist.png}
+\caption{TenSEAL CKKS: distribution of $|z_{\mathrm{enc}}-z_{\mathrm{plain}}|$ over all samples, (a) MIMIC-IV $12{\times}10$ LR and CNN, (b) Malaria CNN, standard and precise presets.}\label{fig:errdist}\end{figure}
+\begin{figure}[t]\centering\includegraphics[width=0.95\textwidth]{figures/m_whyflip.png}
+\caption{Encryption error against distance of the plaintext logit from the threshold (MIMIC-IV $12{\times}10$, standard preset, test split; flipped samples in red): 12 flips for the LR and 7 for the CNN.}\label{fig:whyflip}\end{figure}
+\begin{figure}[t]\centering\includegraphics[width=0.95\textwidth]{figures/m_roc.png}
+\caption{ROC curves on the test split for plaintext, precise and standard inference: (a) MIMIC-IV $12{\times}10$ (CNN, with the plaintext LR for reference; AUROC 0.7852 and 0.7741), (b) Malaria CNN (0.8568).}\label{fig:roc}\end{figure}
+
+\subsection{Legacy TenSEAL: fidelity on the image tasks, polynomial sigmoid, and encrypted decisions}\label{sec:res_tsdec}
+\input{gen/ts_img.tex}
+\input{gen/ts_imgckks.tex}
+\textbf{Exact logit.} With the exact sigmoid at the client, TenSEAL CKKS at the precise preset reproduced every test decision for both models (0 of 4,079; also 0 of 27,558 over all images), with maximum errors $2.2\times10^{-4}$ (CNN) and $2.3\times10^{-5}$ (LR); at the standard preset the CNN changed 2 and the LR 3 test decisions (33 and 19 over all images). Untuned BFV changed 61 (precise) and 157 (standard) CNN decisions and 113 and 572 LR decisions (Table~\ref{tab:ts_img}). On the CNN, BFV suffered modulo-$t$ wrap-around: the test maximum logit error was $31.28$ (standard) and $32.20$ (precise), against $t/s_{\mathrm{tot}}=32.0$ for both presets with $s_{\mathrm{tot}}=(s_xs_w)^2s_w$ (standard: $t{=}1{,}073{,}872{,}897$, $s_{\mathrm{tot}}=32^5$; precise: $t{=}1{,}099{,}511{,}922{,}689$, $s_{\mathrm{tot}}=128^5$). Polynomial rows are discussed next.
+
+\textbf{Polynomial sigmoid on Malaria LR.} With the original threshold, CKKS degree 3 (standard) changed 240 test decisions (accuracy 0.6764$\rightarrow$0.6426; 1,856 over all images; mean probability error $3.2\times10^{-2}$) and degree 5 (precise) 96 (accuracy $\rightarrow$0.6627; 770 over all images; $1.3\times10^{-2}$). Recalibrating the threshold in polynomial space reduced test flips to 5 and 0 (39 and 0 over all images) and restored accuracy to 0.6771 and 0.6764, with AUROC unchanged at 0.8066; the 39 residual decisions are of the same order as the 19 of the exact LR at the same preset. The large flip counts are therefore attributed to approximation bias and the small residual to encryption noise. The polynomial sigmoid costs about 10\% (degree 3, standard) and 17\% (degree 5, precise) more than the exact LR. Untuned BFV polynomial sigmoids changed 3,267 decisions at both degrees with accuracy 0.4736 (the all-negative rate of the test split) and AUROC 0.4971 (degree 3) and 0.5022 (degree 5); the scale of the polynomial output is 128 (degree 3, precise) and 32 (degree 5, deep) times $t/2$.
+
+\input{gen/ts_dec.tex}
+\textbf{Encrypted decisions on Malaria (Table~\ref{tab:ts_dec}).} In CKKS at the maximum scale ($s\approx23.12$ for the CNN and $6.51$ for the LR, $t_\tau\approx+0.201$) no decision changed and no input overflowed, but only 0.1\% (CNN) and 0.9\% (LR) of test outputs were saturated, so continuous scores stay recoverable for over 99\% of patients. Shrinking $s$ to the 99th and 95th percentiles (CNN, $s\approx5.93$ and $3.27$) raised saturation to 6.1\% and 23.0\% (4.7\% and 19.6\% over all images) at the price of 4 and 18 test flips (30 and 115 over all images; 54 and 281 overflows), and accuracy fell from 0.7796 to 0.7786 and 0.7757. Low-degree sign polynomials therefore cannot hide the score without costing decisions. The batched BFV p95 run changed 1,645 decisions (accuracy 0.5195, 10.9\% saturated, 281 overflows). The per-sample BFV decisions returned a constant: 2,488 flips for the CNN and 812 for the LR (accuracy 0.4736 and 0.5264); after dividing the readout weights by the scale (23.1) and re-quantizing at scale 8, the largest weight is 0.36 of a quantization step, so all 256 weights round to zero (the LR weights likewise at scale 16); this follows from the scale we chose, not from BFV in principle. The emulated hybrid decision saturated every output by construction and changed 100 (CNN, per-sample), 24 (LR, per-sample), and 19 (CNN, batched) decisions, with accuracy 0.7747, 0.6749, and 0.7794. Adding the decision to the batched CNN left wall time per image essentially unchanged (7.7--8.0~ms).
+\input{gen/ts_hybdec.tex}
+On MIMIC, the emulated hybrid decision mode changed more decisions than its exact-logit mode in seven of eight rows (Table~\ref{tab:ts_hybdec}); with the whole-cohort counts only, the table-step cause is a hypothesis (no logits near the threshold were saved to test it). Plaintext$\rightarrow$encrypted accuracy dropped by at most 0.0037 in these runs.
+
+\subsection{Legacy TenSEAL: cost and batching (E3)}
+\input{gen/ts_lat.tex}
+\begin{table}[t]\centering\scriptsize
+\caption{TenSEAL standard preset: wall-clock ms per sample for CKKS, BFV, and emulated hybrid on exact-logit runs. Per-sample runs (8 workers) except where marked batched. Values were checked against the raw JSON reports.}\label{tab:ts_ms}
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{@{}lrrr@{}}\toprule\textbf{Task}&\textbf{CKKS}&\textbf{BFV}&\textbf{Hybrid}\\\midrule
+MIMIC-III $12{\times}10$ LR&9.73&16.37&9.90\\ MIMIC-III $12{\times}10$ CNN&34.66&0.42 (batched)&49.22\\
+MIMIC-III $12{\times}5$ LR&9.76&15.85&9.90\\ MIMIC-III $12{\times}5$ CNN&30.80&0.32 (batched)&33.33\\
+MIMIC-IV $12{\times}10$ LR&13.94&19.89&10.39\\ MIMIC-IV $12{\times}10$ CNN&48.80&0.28 (batched)&47.70\\
+MIMIC-IV $12{\times}5$ LR&12.67&22.37&12.80\\ MIMIC-IV $12{\times}5$ CNN&39.64&0.22 (batched)&40.79\\
+Malaria LR (per-sample / batched)&13.01 / 1.02&23.18 / 1.25&1.76 batched; 18.40 PBS-sigmoid\\
+Malaria CNN (per-sample / batched)&21.94 / 3.38&2.95 std., 8.94 prec. (batched)&4.65 batched; 6.08 decision\\\bottomrule\end{tabular}\end{adjustbox}\end{table}
+\begin{figure}[t]\centering\includegraphics[width=0.75\textwidth]{figures/g_lat.png}
+\caption{TenSEAL MIMIC wall-clock latency per patient (bar: median over four cohorts; line: range); hatched bars are batched BFV CNN runs.}\label{fig:tslat}\end{figure}
+Per-sample timings are summarized in Tables~\ref{tab:ts_lat} and~\ref{tab:ts_ms} and Fig.~\ref{fig:tslat}. On the tabular tasks with 8 workers, the CKKS LR needs 10--14~ms per patient (standard) and 30--39~ms (precise) and the CNN 31--49~ms and 116--152~ms; the CNN is $3.1$--$3.6\times$ (standard) and $3.4$--$4.8\times$ (precise) slower than the LR, and moving from standard to precise multiplies time by $2.3$--$3.1$ (LR) and $3.1$--$3.9$ (CNN). On Malaria the CNN costs $1.7\times$ (standard, 21.9 versus 13.0~ms) and $1.9\times$ (precise, 79.4 versus 42.1~ms) the LR. MIMIC BFV CNN runs were batched while CKKS and hybrid ran per sample, so the 0.22--0.42~ms BFV values are not comparable; BFV per-sample LR is slower than CKKS because its dot product uses rotations.
+\input{gen/ts_batch.tex}
+\input{gen/ts_speed.tex}
+Feature-major batching (Tables~\ref{tab:ts_batch} and~\ref{tab:ts_speed}) reduced wall time per image by 5 to 96 times relative to the per-sample runs, although batched runs used fewer workers (2 versus 8). Under the controlled 2-worker comparison at the standard preset, the LR fell from 52.5 to 1.01~ms ($51.7\times$) and the CNN from 90.5 to 3.37~ms ($26.8\times$), widening the CNN-to-LR ratio from $1.7$ to $3.3$ (wall) and $4.0$ (CPU). Upload is 0.068~MB per image for both models at the standard preset (784 ciphertexts per batch), 0.120~MB (LR, precise), and 0.187~MB (CNN, deep); the answer is about $3\times10^{-5}$~MB per image. Upload per image is smaller for BFV than CKKS at equal $N$ because a BFV batch holds twice the samples. A batch takes seconds (e.g.\ about 8~s for 4,096 LR images and 27~s for CNN single-worker; Table~\ref{tab:ts_speed}, derived), so batching improves throughput but not request latency. Batched fidelity was at least as good as per-patient: batched LR and CNN changed no test decision (the batched LR changed 2 and the CNN 0 over all images) and the batched mean logit error under the standard preset (CNN $5.1\times10^{-4}$, LR $7\times10^{-5}$) is below the per-patient values ($4.4\times10^{-3}$, $2.6\times10^{-3}$); the cause was not isolated. CKKS and hybrid exact-logit runs evaluate the same circuit yet their wall times differ by 7\%--76\% across pairs, which indicates the timing noise floor of this machine. The batched BFV CNN is slower per image than batched CKKS despite packing twice the images (4.72 versus 3.37~ms at standard; BFV deep is the most expensive row at 39.22~ms); the gap is of the order of the noise floor, and a candidate cause (BFV scripts multiply each pixel ciphertext by a length-$B$ Python list) was not profiled.
+
+\subsection{Unified OpenFHE: batched inference on ten tasks (E4)}\label{sec:res_of}
+\input{gen/of_lr.tex}
+\input{gen/of_cnn.tex}
+\textbf{CKKS.} No test decision changed on any of the ten tasks; the largest logit error per task was $9.20\times10^{-6}$--$7.74\times10^{-5}$ and encrypted AUROC equals the plaintext AUROC to four decimals (Tables~\ref{tab:of_lr}, \ref{tab:of_cnn}; Fig.~\ref{fig:flips}); the whole-cohort flips are also 0 (Table~\ref{tab:of_cost}). Mean errors are $1.75\times10^{-6}$--$1.07\times10^{-5}$. \textbf{BFV and BGV.} In tuned BFV 73--316 test decisions changed per task (1.9\%--7.7\% of the test split) and in BGV 98--572 (2.9\%--14.0\%); the largest logit error per task was 0.19--2.60 (BFV) and 0.27--2.30 (BGV), and test AUROC differed from plaintext by $-0.0030$ to $+0.0012$ (BFV) and $-0.0096$ to $-0.0010$ (BGV). BGV changed roughly 1.3--2.3 times as many decisions as BFV on the same task; because BGV used smaller scales (32/16 versus 64/32) and a smaller $t$ (31 versus 46 bits), scheme and parameter effects are confounded. Errors of this size are what fixed-point rounding produces, but no separate plaintext emulation of the quantized pipeline was run. The OpenFHE CKKS (standard, $N{=}16{,}384$) result of zero flips is not directly comparable to TenSEAL standard ($N{=}8{,}192$, 2--20 flips); TenSEAL precise ($N{=}16{,}384$) already gave at most one flip, so presets, not only libraries, differ.
+\begin{figure}[t]\centering\includegraphics[width=0.95\textwidth]{figures/fig_openfhe_flips.png}
+\caption{OpenFHE test-split class flips per task for tuned BFV and BGV; CKKS had zero flips on every task, so no CKKS bars are visible.}\label{fig:flips}\end{figure}
+\begin{figure}[t]\centering\includegraphics[width=0.95\textwidth]{figures/fig_openfhe_latency.png}
+\caption{OpenFHE amortized feature-major time per sample (single run).}\label{fig:latency}\end{figure}
+\textbf{Time and communication.} Time per sample ranged from 0.171 to 7.730~ms (CKKS), 0.228 to 3.602~ms (BFV), and 0.225 to 4.538~ms (BGV) (Fig.~\ref{fig:latency}). CKKS was fastest on all five LR tasks; on the CNN tasks BGV was fastest on the four MIMIC tasks and BFV on Malaria, and BFV was faster than CKKS on three of five CNN tasks. Because a BFV or BGV ciphertext holds twice as many values, Malaria (27,558 images) needed two batches instead of four. The upload per batch ranged from 93.84 to 980.92~MB and the download was a single ciphertext of 0.50--1.25~MB (Table~\ref{tab:of_cost}); there are no repeated runs from which timing variability could be estimated.
+\input{gen/of_cost.tex}
+
+\subsubsection{Wrap-around in tuned BFV}\label{sec:res_wrap}
+\begin{table}[t]\centering\small
+\caption{Largest absolute logit on the training split (range analysis). For the Malaria CNN, 8 of 27,558 samples (2 in the test split) have $|z|>16$.}\label{tab:range}
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{@{}lrr@{}}\toprule\textbf{Task}&\textbf{LR}&\textbf{CNN}\\\midrule
+NIH Malaria $28{\times}28$&5.62&22.22\\MIMIC-III $12{\times}10$&3.25&5.24\\MIMIC-III $12{\times}5$&4.29&5.35\\MIMIC-IV $12{\times}10$&4.03&6.85\\MIMIC-IV $12{\times}5$&4.64&7.18\\\bottomrule\end{tabular}\end{adjustbox}\end{table}
+The Malaria CNN has the largest logits (Table~\ref{tab:range}; test maximum 21.77). The headroom $t/(2s_{\mathrm{tot}})$ is about $5.2\times10^{5}$ logit units for tuned BFV ($s_x{=}s_w{=}32$), about 512 for BGV ($s_x{=}s_w{=}16$), and 16.0 for the earlier TenSEAL BFV configuration. For the eight samples with $|z|>16$, BFV logit error was 0.48--1.43 and BGV 0.21--2.68; no sample in any split had an error above 3 in either scheme. A wrap-around would shift a logit by $t/s_{\mathrm{tot}}\approx1.05\times10^{6}$ (BFV) or $1.02\times10^{3}$ (BGV), so the test errors of all ten tasks (at most 2.60) show no wrap-around. The maximum logit error on Malaria CNN fell from 31.28 (TenSEAL) to 1.86 (tuned BFV), with AUROC 0.8544 within 0.0024 of plaintext.
+
+\paragraph{Cross-library consistency (derived from reported tables).} TenSEAL BFV standard used $s_x{=}s_w{=}32$, the same scale as OpenFHE BGV LR and OpenFHE BFV CNN. Test flips agree exactly for all five LR tasks (572, 132, 135, 217, 231; whole-cohort 5,640, 926, 916, 1,510, 1,499) and for four of five CNN tasks (94, 73, 144, 140; whole-cohort 713, 540, 927, 778); Malaria CNN differs (157 versus 155 test flips, 1,231 versus 1,222 whole-cohort), the case in which TenSEAL wrapped around. That exact integer arithmetic gives identical decisions in two libraries and two plaintext moduli supports the view that BFV/BGV decision changes are quantization effects; the equality was not tested as a hypothesis in the original experiments.
+
+\subsection{Polynomial sigmoid in OpenFHE (E5)}
+\begin{table}[t]\centering\scriptsize
+\caption{OpenFHE polynomial sigmoid on Malaria LR ($n=4{,}079$). Flips are against the plaintext sigmoid and the plaintext polynomial; ratio is planned final scale over $t/2$.}\label{tab:poly}
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{@{}rlrrrrrrr@{}}\toprule\textbf{Deg.}&\textbf{Scheme}&\textbf{Flips vs.\ sigmoid}&\textbf{Flips vs.\ poly.}&\textbf{Acc.}&\textbf{AUROC}&\textbf{Max.\ prob.\ err.}&\textbf{Ratio}&\textbf{Wall (s)}\\\midrule
+3&CKKS (depth 7)&387&0&0.6207&0.8066&$9.44{\times}10^{-8}$&--&45.3\\3&BFV (depth 5)&812&425&0.5264&0.5000&0.546&0.0000&28.1\\3&BGV (depth 5)&812&425&0.5264&0.5000&0.546&0.0000&46.7\\\midrule
+5&CKKS (depth 7)&209&0&0.6462&0.8066&$1.31{\times}10^{-7}$&--&44.9\\5&BFV (depth 5)&812&603&0.5264&0.5000&0.650&0.0000&27.7\\5&BGV (depth 5)&812&603&0.5264&0.5000&0.650&0.0078&46.2\\\bottomrule\end{tabular}\end{adjustbox}\end{table}
+CKKS reproduced the plaintext polynomial (maximum probability error $9.44\times10^{-8}$ and $1.31\times10^{-7}$; AUROC 0.8066, equal to that of the plaintext logit); its 387 and 209 changes against the exact sigmoid arise from the approximation. BFV and BGV gave identical outputs at both degrees: accuracy 0.5264 (the positive fraction of the test split), AUROC 0.5000, 812 decisions differing from the plaintext sigmoid, consistent with a constant output (Table~\ref{tab:poly}). The planned final scale was far below $t/2$ (ratio 0.0000 for BFV; 0.0000 and 0.0078 for BGV), so the collapse was not final-value wrap-around; no script isolates the cause, and the coarse scale 4 for inputs and weights (weight rounding) is a possible untested contributor. With scale 64, the degree-5 planned scale would be $4\cdot4096^5\approx4.6\times10^{18}$, about $2.6\times10^{5}$ times $t/2$ of the BFV configuration; this calculation was not run.
+
+\subsection{Per-sample versus batched layout in OpenFHE (E6)}
+\begin{table}[t]\centering\small
+\caption{Malaria LR time per image: per-sample layout (500 test images) versus feature-major batched (all 27,558 images). Maximum errors: per-sample on the 500 images; batched on the test split.}\label{tab:persample}
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{@{}lrrrrr@{}}\toprule\textbf{Scheme}&\textbf{Per-sample (ms)}&\textbf{Batched (ms)}&\textbf{Factor}&\textbf{Max err.\ (per-sample)}&\textbf{Max err.\ (batched)}\\\midrule
+CKKS (standard)&100.264&1.9519&51.4&$7.25{\times}10^{-6}$&$9.84{\times}10^{-6}$\\BFV (precise, tuned)&301.674&2.3705&127.3&0.453&0.483\\BGV (precise)&98.632&2.3428&42.1&0.998&1.041\\\bottomrule\end{tabular}\end{adjustbox}\end{table}
+Batching lowered the time per image by factors of 51.4, 127.3, and 42.1 (Table~\ref{tab:persample}); earlier drafts quoted 127.2 for BFV, a rounding of the same ratio. The two measurements use different numbers of images, the thread settings were not recorded (so the ``single-thread'' label of earlier drafts cannot be confirmed), and the reason for the longer BFV per-sample time was not examined.
+
+\subsection{CKKS-to-FHEW switching (E7)}\label{sec:res_hyb}
+\begin{table}[t]\centering\small
+\caption{CKKS-to-FHEW switching and functional bootstrapping on 256 test samples per task. $^a$All 256 Malaria samples are negative. $^b$As counted by the script (any output other than 1 is negative); counting exact equality with the label, one Malaria and three MIMIC-IV outputs equal to 7 are errors, giving 0.4570 (117/256) and 0.6367 (163/256).}\label{tab:hybrid}
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{@{}lrr@{}}\toprule&\textbf{Malaria CNN}&\textbf{MIMIC-IV $12{\times}10$ CNN}\\\midrule
+Samples evaluated&256&256\\CKKS slots per ciphertext&32&32\\FHEW plaintext modulus $p$&8&8\\Encoded range $[-B,B)$, $B$&4.0&4.0\\LUT bin width (logit units)&1.0&1.0\\
+Setup and key generation (s)&4.578&2.791\\CKKS-to-FHEW switching (ms/sample)&1.878&1.621\\Sign evaluation by PBS (ms/sample)&471.367&456.883\\Sigmoid LUT by PBS (ms/sample)&475.088&451.124\\\midrule
+Decisions changed (sign)&52 (20.3\%)&45 (17.6\%)\\Samples inside threshold bin&78&69\\Changed decisions inside bin&46 (88.5\% of changes)&41 (91.1\%)\\Changed decisions outside bin&6&4\\Share of in-bin samples changed&59.0\%&59.4\%\\\midrule
+Accuracy, plaintext decision&0.6250&0.7305\\Accuracy, FHEW sign decision$^b$&0.4609&0.6484\\AUROC, FHEW sigmoid LUT&undefined$^a$&0.7286\\Process resident memory (MB)&5135.1&5182.4\\\bottomrule\end{tabular}\end{adjustbox}\end{table}
+\begin{figure}[t]\centering\includegraphics[width=0.6\textwidth]{figures/fig_o4_threshold_flips.png}
+\caption{Changed sign decisions in the CKKS-to-FHEW experiment (256 samples per task): total and inside the threshold bin.}\label{fig:o4}\end{figure}
+Replacing the emulated bridge (6.08--18.40~ms per sample in TenSEAL) with genuine OpenFHE switching shows that switching costs under 2~ms per sample (1.878 and 1.621~ms) while functional bootstrapping dominates at about 450--475~ms per sample (sign LUT 471.367 and 456.883~ms; sigmoid LUT 475.088 and 451.124~ms) and about 5.1~GB resident memory (Table~\ref{tab:hybrid}); these times cover only switching and lookup because the CKKS input was the plaintext logit, so they are not comparable with the batched CKKS times. The sign decision changed for 52 of 256 (20.3\%) and 45 of 256 (17.6\%) samples; 46 of 52 (88.5\%) and 41 of 45 (91.1\%) changes fell in the threshold bin (Fig.~\ref{fig:o4}), which contained 78 and 69 samples, so 59.0\% and 59.4\% of in-bin samples changed. Within the bin, the 30 and 28 samples with non-negative centered logit kept their decision, and 46 of 48 and 41 of 41 with negative centered logit became positive; this is the direction expected if level 0 is mapped to a positive output, but that explanation was not tested separately. Six (Malaria) and four (MIMIC-IV) changes fell outside the bin: one in each task just outside (centered logits $-0.52$ and $-0.51$) and the others at centered logits 3.56--7.44 (Malaria) and 3.67--4.78 (MIMIC-IV), at or beyond the encoded range ($B{=}4.0$; inputs clamped to 3.8), all positive$\rightarrow$negative; their cause was not examined. Four decrypted sign outputs (one Malaria, three MIMIC-IV) had the value 7, which a 0/1 sign LUT should not produce; their centered logits were $-0.57$ to $-0.50$, at the lower bin edge, and the script counted any output other than 1 as negative. Decision accuracy fell from 0.6250 to 0.4609 (0.4570 by exact label equality; Malaria subset) and from 0.7305 to 0.6484 (0.6367; MIMIC-IV subset). The Malaria AUROC is undefined because all 256 samples are negative; the 256 samples are the first of the test split, not a random sample. The profiled key sizes of the FHEW keys were not measured (Table~\ref{tab:params}).
+
+\subsection{Bootstrapped ResNet-20 component on CIFAR-10 (E8)}\label{sec:res_resnet}
+\begin{table}[t]\centering\small
+\caption{ResNet-20 on CIFAR-10: plaintext training and the bootstrapped CKKS component benchmark (OpenFHE).}\label{tab:resnet}
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{@{}lr@{}}\toprule\textbf{Quantity}&\textbf{Value}\\\midrule
+Epochs&60\\Test images&10,000\\Plaintext test accuracy&91.37\%\\Training time (s)&1,573.9\\\midrule
+Ring dimension $N$&65,536\\Slots&4,096\\Setup and key generation (s)&6.13\\Convolution, 3 input channels to 1 output channel (s)&4.54\\Degree-7 polynomial ReLU, 1 channel (s)&1.09\\Bootstrapping of one ciphertext (s)&8.10\\Maximum error after bootstrapping&$8.11\times10^{-13}$\\Peak resident memory (GB)&8.12\\\bottomrule\end{tabular}\end{adjustbox}\end{table}
+The plaintext ResNet-20 reached 91.37\% on the 10,000 CIFAR-10 test images after 60 epochs (1,573.9~s; trained on a GPU). In OpenFHE the $3{\times}3$ convolution (3$\rightarrow$1 channels) took 4.54~s, the degree-7 ReLU 1.09~s, and one bootstrapping 8.10~s, with maximum error $8.11\times10^{-13}$ against plaintext evaluation of the same polynomial, at 8.12~GB peak memory (Table~\ref{tab:resnet}). An attempt to process all 16 channels of the first stage at once at $N{=}65{,}536$ exceeded the WSL2 memory limit of about 11.5~GB (an unsuccessful experiment). The measurements therefore cover one channel of one layer, one polynomial activation, and one bootstrapping; no encrypted ResNet-20 inference or encrypted accuracy was obtained, and the accuracy of the plaintext network with polynomial ReLU is not reported.
+
+%% =====================================================================
+\section{Discussion and Detailed Analysis}\label{sec:discussion}
+\subsection{Predictions against evidence}
+\begin{table}[t]\centering\scriptsize
+\caption{Predictions P1--P6 against the combined evidence.}\label{tab:verdict}
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{@{}L{0.7cm}L{4.1cm}L{8.2cm}L{2.6cm}@{}}\toprule\textbf{ID}&\textbf{Claim}&\textbf{Evidence}&\textbf{Verdict}\\\midrule
+P1&CKKS error falls with larger $\Delta$ and $N$&TenSEAL precise reduced summed MIMIC flips from 90 to 1 and errors from $\sim10^{-2}$ to $\sim10^{-5}$; OpenFHE CKKS: 0 flips on 10 tasks&Held (presets change $\Delta$, $N$ and levels together)\\
+P2&BFV/BGV limited by scale and overflow, not noise or $N$&TenSEAL BFV largest errors, smaller at larger scale, wrap-around of 32.0 on Malaria CNN; OpenFHE tuned BFV no wrap-around; identical decisions across libraries at equal scale&Held\\
+P3&BFV/BGV fail on polynomial sigmoids unless $t$ fits $s^d$&BFV and BGV AUROC 0.5000 (OpenFHE), BFV accuracy 0.4736 (TenSEAL); CKKS reproduces the polynomial&Held at the scales used; cause in OpenFHE not isolated\\
+P4&Hybrid exact-logit equals CKKS; decision mode adds LUT flips&TenSEAL: exact-logit rows track CKKS, decision flips exceed exact-logit flips in 7 of 8 MIMIC rows (emulation); OpenFHE: 88.5\%/91.1\% of changes in the threshold bin&Held; table-step cause is a hypothesis in TenSEAL, supported in OpenFHE\\
+P5&Batching removes rotations, cuts cost per sample, raises request latency&TenSEAL $5$--$96\times$ (51.7$\times$ LR, 26.8$\times$ CNN controlled); OpenFHE 51.4$\times$/127.3$\times$/42.1$\times$; batches take seconds&Held (worker and thread caveats)\\
+P6&BFV packs 2$\times$ samples; hybrid switch cost grows with $B$&BFV upload per image smaller; genuine switching 1.6--1.9~ms plus about 450--475~ms PBS per sample, linear in samples&Held; $O(B)$ scaling inferred from per-sample cost, not varied in $B$\\\bottomrule\end{tabular}\end{adjustbox}\end{table}
+
+\subsection{Analysis}
+\textbf{Why BFV/BGV change decisions.} Decryption of exact schemes is exact while the noise budget lasts, so the deviations come from rounding inputs and weights; improving them requires a larger scale, bounded by overflow ($|z|s_{\mathrm{tot}}<t/2$), and not a larger $N$. Range analysis of the training logits (Table~\ref{tab:range}) and range-aware $t$ removed wrap-around at the cost of a 46-bit $t$ (key sizes in Table~\ref{tab:params}). Input clipping or range analysis is therefore required before deploying BFV or BGV.
+\textbf{Why polynomial sigmoids fail in BFV/BGV.} Without rescaling a degree-$d$ polynomial needs scale $s^d$; BGV modulus switching scales $Q$, not $t$, so integer polynomials are squeezed between coefficient underflow and overflow modulo $t$. In OpenFHE the measured collapse occurred although the planned final scale was below $t/2$, so the weight-rounding explanation remains untested; in TenSEAL the scale exceeded $t/2$ by factors of 128 and 32. CKKS works with approximation bias that threshold recalibration removes.
+\textbf{What the hybrid gains and costs.} It gives a table-exact non-linearity at standard parameters with the dot products kept in CKKS, at the price of one switch and one bootstrap per value (about 450--475~ms), a second key set, and the finite LUT resolution; in the OpenFHE test, 59\% of in-bin samples changed, accuracy fell, and the experiment used plaintext logits, so it characterizes this resolution ($p{=}8$, $B{=}4$) and not the achievable fidelity. The TenSEAL hybrid is an emulation whose 100\% saturation is a property of the table, not evidence of hidden scores.
+\textbf{Model choice.} The CNN is clearly worth its encrypted cost only on images (AUROC $+0.050$, accuracy $+0.103$, F1 $+0.050$ for $1.7$--$1.9\times$ the time); on MIMIC-III the LR gives nearly the same discrimination at one third to one quarter of the cost, and on MIMIC-IV the CNN gain ($+0.011$, $+0.018$) is real but small at 3.1--4.8 times the cost. Decision fidelity is governed more by the preset than by LR versus CNN.
+\textbf{Practical guidance.} CKKS suits real-valued shallow models when the client thresholds (cheapest batched inference; near-plaintext decisions); BFV/BGV suit integer models with bounded ranges and no polynomial non-linearity; the hybrid is relevant when the decision must be computed under encryption and a real PBS back end is available. Interactive single requests favour per-sample layouts; screening favours batching.
+\textbf{Security.} The threat model and key separation are described in Section~\ref{sec:framework}. Santato and Zanotto~\cite{santato2026switch} study IND-CPA-D security of switched schemes: per their abstract, they give sufficient conditions, show that PEGASUS~\cite{lu2021pegasus} is not IND-CPA-D secure, and give a proof-of-concept key-recovery attack on OpenFHE's CKKS-to-FHEW switching; the abstract does not state which key is recovered or under what conditions. Our experiments neither implement the attack nor evaluate countermeasures; in E7 the client decrypted the FHEW outputs and no adaptive party could submit further evaluations. Deployments releasing decrypted switched outputs to such a party should consult that analysis. The 128-bit claim rests on the standard's bounds~\cite{albrecht2018standard} and \texttt{HEStd\_128\_classic}; no lattice-estimator run was performed.
+
+%% =====================================================================
+\section{Limitations}\label{sec:limits}
+\begin{itemize}
+\item \textbf{Single run.} One seed and one key set per configuration in both stacks; no confidence intervals; timing differences of a few percent (and TenSEAL differences up to 76\% between identical circuits) cannot be interpreted; flip counts are key-specific.
+\item \textbf{Hardware and threads.} Single machines per stack; OpenFHE processor and thread settings not recorded; worker counts, batching mode, and presets differ between TenSEAL schemes, so TenSEAL timings are indicative. Batch latency in Table~\ref{tab:ts_speed} is derived, not measured, and per-patient CPU time was not logged separately.
+\item \textbf{Confounded comparisons.} BGV and BFV differ in scales and $t$; TenSEAL and OpenFHE CKKS differ in $N$, scale and levels; TenSEAL standard and OpenFHE ``standard'' are different parameter sets.
+\item \textbf{Hybrid.} The TenSEAL hybrid is an emulation (no cost or security claim). The OpenFHE experiment used plaintext logits, 256 initial test samples (all Malaria samples negative), $p{=}8$ and $B{=}4$ only, and FHEW key sizes were not measured; the profiled hybrid context used 8 slots and the experiment 32.
+\item \textbf{BFV/BGV scope.} TenSEAL BFV was untuned and its coefficient modulus, noise budget and security were not verified; the BFV encrypted decision output a constant by our scale choice; BGV was not run in TenSEAL; polynomial-sigmoid collapse in OpenFHE was not diagnosed.
+\item \textbf{ResNet-20.} Only one channel of one convolution, one polynomial ReLU and one bootstrapping were run; 16 channels exceeded memory; no encrypted accuracy was measured.
+\item \textbf{Data.} $28{\times}28$ grayscale images discard colour and texture; the Malaria test split has 28 groups with higher AUROC (0.857) than validation (0.818) or all data (0.832); MIMIC-III has sparse vital-sign coverage and both its CNNs reached the 60-epoch cap; static feature counts differ (15 versus 32); the bootstrap CI for images ignores within-group correlation.
+\item \textbf{Scope of thresholding.} Encrypted thresholding was not evaluated for batched LR; the polynomial-sigmoid analysis in TenSEAL was restricted to image LR; the encrypted threshold gives no formal score privacy.
+\end{itemize}
+
+\section{Threats to Validity}
+\emph{Internal:} single seeds and keys; scheme-parameter confounds above; derived quantities (speedups, batch latency, share percentages) computed from rounded values. \emph{Construct:} class flips depend on the validation-tuned threshold and are zero-inflated for well-separated models; AUROC changes can hide flips. \emph{External:} two shallow model families, three datasets with credentialed MIMIC cohorts, $28{\times}28$ images, one hardware class; results do not transfer to deeper networks (the ResNet-20 benchmark did not complete inference). \emph{Conclusion:} causal explanations marked as hypotheses were not tested.
+
+\section{Ethical Considerations}
+MIMIC-III and MIMIC-IV are de-identified datasets distributed under credentialed PhysioNet access, are not redistributed here, and were used within their terms; the NIH Malaria images are public. Encrypted inference protects inputs only against a semi-honest server holding no secret key; it does not protect the model, hide the class from a client that decrypts a logit, or defend against a malicious server. A changed decision (false negative after encryption) can alter clinical triage, so deployment would require validation on the target population. These models are research prototypes, not clinical devices.
+
+\section{Future Work}
+Multi-seed and multi-key runs with confidence intervals; a diagnostic of the BFV/BGV polynomial-sigmoid collapse and BGV in TenSEAL-matched scales; higher-precision LUTs ($p\ge16$) and CNN evaluated homomorphically before switching; measured FHEW key sizes; a real PBS back end in the legacy pipeline; full multi-channel ResNet-20 on a high-memory node; enforced process-level client--server separation with network measurement; and implementation of IND-CPA-D noise-flooding countermeasures~\cite{santato2026switch}.
+
+\section{Conclusion}\label{sec:conclusion}
+On identical trained models, OpenFHE CKKS reproduced all plaintext test decisions on ten clinical tasks in under 8~ms per sample under feature-major batching, whereas range-tuned BFV and BGV avoided wrap-around but changed 73--316 and 98--572 decisions per task through quantization, and integer polynomial sigmoids collapsed to constant outputs. Untuned TenSEAL BFV wrapped around exactly as predicted from $t/s_{\mathrm{tot}}$. Genuine CKKS-to-FHEW switching cost under 2~ms to switch and about 450--475~ms per sample to bootstrap, and decision changes concentrated in the threshold LUT bin, with accuracy lower than plaintext at $p{=}8$. A bootstrapped single-channel ResNet-20 component fits in 8.12~GB, but full deep inference was not achieved. All findings come from single runs and should be read with the limitations above.
+
+\bibliographystyle{unsrt}
+\bibliography{references}
+\end{document}

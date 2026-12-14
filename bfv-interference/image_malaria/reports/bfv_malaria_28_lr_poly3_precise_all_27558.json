@@ -1,0 +1,69 @@
+{
+  "scheme": "BFV",
+  "tag": "malaria_28",
+  "dataset": "malaria",
+  "model": "lr",
+  "poly": 3,
+  "preset": "precise",
+  "split": "all",
+  "sec_per_patient_wall": 0.19697363469707782,
+  "total_sec": 5428.199424982071,
+  "workers": 8,
+  "poly_interval": 5.905176162719727,
+  "poly_coefs": [
+    0.1822042427166772,
+    -0.0031972696953055666
+  ],
+  "n": 27558,
+  "auroc_plain": 0.7360649002918933,
+  "auroc_enc": 0.4999895528746762,
+  "acc_plain": 0.6315770375208651,
+  "acc_enc": 0.5,
+  "err_mean": 0.5092535376898021,
+  "err_max": 1.0011971747783406,
+  "err_signed_mean": -0.5092535376898021,
+  "class_flips": 21352,
+  "acc_enc_calibrated": 0.5,
+  "class_flips_calibrated": 21352,
+  "per_split": {
+    "train": {
+      "n": 19324,
+      "auroc_plain": 0.724930928695511,
+      "auroc_enc": 0.5009670705705922,
+      "acc_plain": 0.6264748499275512,
+      "acc_enc": 0.5029496998551025,
+      "err_mean": 0.4970480780761035,
+      "err_max": 1.0011971747783406,
+      "err_signed_mean": -0.4970480780761035,
+      "class_flips": 14667,
+      "acc_enc_calibrated": 0.5029496998551025,
+      "class_flips_calibrated": 14667
+    },
+    "val": {
+      "n": 4155,
+      "auroc_plain": 0.7145129102974506,
+      "auroc_enc": 0.4988410685074799,
+      "acc_plain": 0.6113116726835138,
+      "acc_enc": 0.5121540312876053,
+      "err_mean": 0.5281878764310466,
+      "err_max": 0.9747675111240994,
+      "err_signed_mean": -0.5281878764310466,
+      "class_flips": 3418,
+      "acc_enc_calibrated": 0.5121540312876053,
+      "class_flips_calibrated": 3418
+    },
+    "test": {
+      "n": 4079,
+      "auroc_plain": 0.8066196416396898,
+      "auroc_enc": 0.4970981223740383,
+      "acc_plain": 0.6763912723706791,
+      "acc_enc": 0.4736455013483697,
+      "err_mean": 0.5477889934645601,
+      "err_max": 0.9951517857535634,
+      "err_signed_mean": -0.5477889934645601,
+      "class_flips": 3267,
+      "acc_enc_calibrated": 0.4736455013483697,
+      "class_flips_calibrated": 3267
+    }
+  }
+}

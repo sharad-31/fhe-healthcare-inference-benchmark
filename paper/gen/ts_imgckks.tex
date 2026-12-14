@@ -1,0 +1,12 @@
+\begin{table}[t]\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\caption{Legacy TenSEAL CKKS, per-patient image inference (8 workers). Test flips for polynomial rows are given with the original threshold / the threshold recalibrated in polynomial space; the parenthesis gives the accuracy after recalibration. $^\dagger$Error in probability, not logit. Errors and all-image flips are over 27,558 images.}\label{tab:ts_imgckks}
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{@{}lllrlrrrr@{}}\toprule
+\textbf{Model} & \textbf{$\sigma$} & \textbf{Preset} & \textbf{Test flips} & \textbf{Test acc. plain$\rightarrow$enc} & \textbf{All flips} & \textbf{Max err.} & \textbf{Mean err.} & \textbf{ms/img}\\\midrule
+CNN & exact & precise & 0 & 0.7796 $\rightarrow$ 0.7796 & 0 & $2.2\times10^{-4}$ & $2.1\times10^{-5}$ & 79.4\\
+CNN & exact & standard & 2 & 0.7796 $\rightarrow$ 0.7791 & 33 & $1.8\times10^{-2}$ & $4.4\times10^{-3}$ & 21.9\\
+LR & exact & precise & 0 & 0.6764 $\rightarrow$ 0.6764 & 0 & $2.3\times10^{-5}$ & $9.2\times10^{-6}$ & 42.1\\
+LR & exact & standard & 3 & 0.6764 $\rightarrow$ 0.6771 & 19 & $6.2\times10^{-3}$ & $2.6\times10^{-3}$ & 13.0\\
+LR & degree 3 & standard & 240 / 5 & 0.6764 $\rightarrow$ 0.6426 (0.6771) & 1,856 / 39 & $5.7\times10^{-2}$$^\dagger$ & $3.2\times10^{-2}$$^\dagger$ & 14.3\\
+LR & degree 5 & precise & 96 / 0 & 0.6764 $\rightarrow$ 0.6627 (0.6764) & 770 / 0 & $2.1\times10^{-2}$$^\dagger$ & $1.3\times10^{-2}$$^\dagger$ & 49.1\\
+\bottomrule\end{tabular}\end{adjustbox}
+\end{table}

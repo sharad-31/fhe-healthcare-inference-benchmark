@@ -1,0 +1,12 @@
+{
+  "scheme": "OpenFHE_CKKS_Bootstrap",
+  "N": 65536,
+  "slots": 4096,
+  "setup_s": 6.13,
+  "conv_3ch_to_1ch_s": 4.54,
+  "deg7_relu_1ch_s": 1.09,
+  "eval_bootstrap_1ct_s": 8.1,
+  "max_err_after_bootstrap": 8.105738302788268e-13,
+  "peak_rss_gb": 8.12,
+  "note": "Full-image 16-ch concurrent N=65536 exceeded WSL2 ~11.5 GB cgroup limit; single-channel conv+deg7-ReLU+EvalBootstrap succeeded cleanly."
+}

@@ -1,0 +1,23 @@
+[
+  {
+    "task": "malaria_28_lr_persample_500",
+    "scheme": "CKKS_standard",
+    "n": 500,
+    "ms_per_sample": 100.264,
+    "max_err": 7.2467661589303844e-06
+  },
+  {
+    "task": "malaria_28_lr_persample_500",
+    "scheme": "BFV_precise_tuned",
+    "n": 500,
+    "ms_per_sample": 301.674,
+    "max_err": 0.4531886577606201
+  },
+  {
+    "task": "malaria_28_lr_persample_500",
+    "scheme": "BGV_precise",
+    "n": 500,
+    "ms_per_sample": 98.632,
+    "max_err": 0.9978815317153931
+  }
+]

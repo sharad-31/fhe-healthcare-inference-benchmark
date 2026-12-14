@@ -1,0 +1,3 @@
+task,n_samples,num_slots,p_fhew,B_bound,lut_bin_width,keygen_s,switch_ms_per_sample,boot_sign_ms_per_sample,boot_sig_ms_per_sample,flips_sign,n_near_threshold_bin,flips_inside_threshold_bin,acc_plain,acc_fhew_sign,auroc_fhew_sig,rss_MB
+malaria_28_cnn,256,32,8,4.0,1.0,4.578,1.878,471.367,475.088,52,78,46,0.625,0.4609,,5135.1
+mimic4_12x10_cnn,256,32,8,4.0,1.0,2.791,1.621,456.883,451.124,45,69,41,0.7305,0.6484,0.7286,5182.4

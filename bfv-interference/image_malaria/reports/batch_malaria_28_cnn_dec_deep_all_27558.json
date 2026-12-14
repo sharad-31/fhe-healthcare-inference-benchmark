@@ -1,0 +1,54 @@
+{
+  "scheme": "BFV",
+  "tag": "malaria_28",
+  "dataset": "malaria",
+  "model": "cnn",
+  "poly": 0,
+  "preset": "deep",
+  "split": "all",
+  "decision": true,
+  "batch_size": 32768,
+  "n_batches": 1,
+  "workers": 2,
+  "total_sec_wall": 1306.3226692676544,
+  "sec_per_patient_wall": 0.0474026659869241,
+  "cpu_ms_per_patient_encrypt": 2.7610840199777336,
+  "cpu_ms_per_patient_eval": 44.11868667021157,
+  "upload_ciphertexts_per_batch": 784,
+  "upload_MB_per_patient": 0.21070260309166125,
+  "download_MB_per_patient": 0.0002687384788446186,
+  "scale": 3.267876148223877,
+  "scale_pct": 95.0,
+  "n_overflow": 281,
+  "sign_iters": 1,
+  "saturation_input": 0.7293043650436504,
+  "corr_out_vs_logit": -0.034544629023499765,
+  "n": 27558,
+  "class_flips": 12984,
+  "acc_plain": 0.7532476957689237,
+  "acc_enc": 0.4931417374265186,
+  "saturated_fraction": 0.10062413818129037,
+  "per_split": {
+    "train": {
+      "n": 19324,
+      "class_flips": 9440,
+      "acc_plain": 0.7516042227282136,
+      "acc_enc": 0.4897536741875388,
+      "saturated_fraction": 0.09982405299109916
+    },
+    "val": {
+      "n": 4155,
+      "class_flips": 1899,
+      "acc_plain": 0.7350180505415163,
+      "acc_enc": 0.4830324909747292,
+      "saturated_fraction": 0.09651022864019254
+    },
+    "test": {
+      "n": 4079,
+      "class_flips": 1645,
+      "acc_plain": 0.7796028438342731,
+      "acc_enc": 0.5194900710958569,
+      "saturated_fraction": 0.10860505025741603
+    }
+  }
+}

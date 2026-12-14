@@ -1,0 +1,16 @@
+\begin{table}[t]\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\caption{Legacy TenSEAL: test-split class flips on the eight MIMIC tasks (P = precise, $N{=}16{,}384$; S = standard, $N{=}8{,}192$). BFV CNN runs were batched; all other runs were per sample.}\label{tab:ts_flips}
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{@{}lrrrrrr@{}}\toprule
+\textbf{Task} & \textbf{CKKS P} & \textbf{BFV P} & \textbf{Hyb. P} & \textbf{CKKS S} & \textbf{BFV S} & \textbf{Hyb. S}\\\midrule
+MIMIC-IV 12$\times$10 CNN & 0 & 36 & 0 & 7 & 144 & 8\\
+MIMIC-IV 12$\times$10 LR & 1 & 52 & 0 & 12 & 217 & 11\\
+MIMIC-IV 12$\times$5 CNN & 0 & 21 & 0 & 17 & 140 & 21\\
+MIMIC-IV 12$\times$5 LR & 0 & 41 & 0 & 20 & 231 & 9\\
+MIMIC-III 12$\times$10 CNN & 0 & 19 & 0 & 8 & 94 & 7\\
+MIMIC-III 12$\times$10 LR & 0 & 34 & 0 & 6 & 132 & 5\\
+MIMIC-III 12$\times$5 CNN & 0 & 23 & 0 & 14 & 73 & 12\\
+MIMIC-III 12$\times$5 LR & 0 & 30 & 0 & 6 & 135 & 6\\
+\midrule
+Sum over the 8 test sets & 1 & 256 & 0 & 90 & 1166 & 79\\
+\bottomrule\end{tabular}\end{adjustbox}
+\end{table}

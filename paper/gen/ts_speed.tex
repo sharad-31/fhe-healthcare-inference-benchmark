@@ -1,0 +1,11 @@
+\begin{table}[t]\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\caption{Legacy TenSEAL: controlled batching comparison. $^\ddagger$2-worker per-patient run on the test split ($n{=}4{,}079$); unmarked per-patient times are 8-worker runs over all 27,558 images; $^\dagger$mean error in probability, not logit; $^*$per-patient CNN under the deep preset in threshold mode. Batch latency is derived (total wall time $\times$ workers $/$ batches), not measured.}\label{tab:ts_speed}
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{@{}lllrrrrrrr@{}}\toprule
+\textbf{Model} & \textbf{$\sigma$} & \textbf{Preset} & \textbf{$B$} & \textbf{Batched ms/img} & \textbf{Per-patient ms/img} & \textbf{Speedup} & \textbf{Test flips} & \textbf{Mean err.} & \textbf{Derived batch lat. (s)}\\\midrule
+LR & exact & standard & 4096 & 1.01 & 52.5$^\ddagger$ & 51.7$\times$ & 0 & $6.9\times10^{-5}$ & 8\\
+LR & degree 3 & standard & 4096 & 1.02 & 14.3 & 14.1$\times$ & 240 / 0 & $3.2\times10^{-2}$$^\dagger$ & 8\\
+LR & exact & precise & 8192 & 1.25 & 42.1 & 33.7$\times$ & 0 & $2.0\times10^{-6}$ & 17\\
+CNN & exact & standard & 4096 & 3.37 & 90.5$^\ddagger$ & 26.8$\times$ & 0 & $5.1\times10^{-4}$ & 27\\
+CNN & exact & deep & 8192 & 7.73 & 195.7* & 25.3$\times$ & 0 & $1.2\times10^{-5}$ & 107\\
+\bottomrule\end{tabular}\end{adjustbox}
+\end{table}

@@ -1,0 +1,19 @@
+{
+  "scheme": "HYBRID_CKKS_TFHE",
+  "tag": "mimic3_12x10_los7",
+  "dataset": "mimic3",
+  "grid": [
+    12,
+    10
+  ],
+  "preset": "standard",
+  "split": "all",
+  "tfhe_decision": true,
+  "n": 22536,
+  "class_flips": 88,
+  "acc_plain": 0.587637557685481,
+  "acc_enc": 0.5858626198083067,
+  "saturated_fraction": 1.0,
+  "sec_per_patient_wall": 0.0538073198504172,
+  "total_sec": 1212.601760149002
+}

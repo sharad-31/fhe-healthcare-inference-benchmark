@@ -1,0 +1,79 @@
+{
+  "range_analysis": {
+    "malaria_28_cnn": {
+      "train_max_abs_x": 1.720160961151123,
+      "train_max_abs_conv": 6.591293953682074,
+      "train_max_abs_conv_sq": 43.445155983845865,
+      "train_max_abs_logit": 22.22057342529297,
+      "test_max_abs_logit": 21.767175674438477,
+      "test_n_logit_gt_16": 2,
+      "all_n_logit_gt_16": 8
+    },
+    "malaria_28_lr": {
+      "train_max_abs_x": 1.720160961151123,
+      "train_max_abs_logit": 5.6239776611328125,
+      "test_max_abs_logit": 5.172608375549316
+    },
+    "mimic3_12x10_los7_cnn": {
+      "train_max_abs_x": 5.0,
+      "train_max_abs_s": 19.21550178527832,
+      "train_max_abs_logit": 5.240412712097168,
+      "test_max_abs_logit": 5.984323978424072
+    },
+    "mimic3_12x10_los7_lr": {
+      "train_max_abs_logit": 3.252537488937378,
+      "test_max_abs_logit": 3.139176368713379
+    },
+    "mimic3_12x5_los7_cnn": {
+      "train_max_abs_x": 5.0,
+      "train_max_abs_s": 19.21550178527832,
+      "train_max_abs_logit": 5.354173183441162,
+      "test_max_abs_logit": 5.953420162200928
+    },
+    "mimic3_12x5_los7_lr": {
+      "train_max_abs_logit": 4.293790817260742,
+      "test_max_abs_logit": 3.333721160888672
+    },
+    "mimic4_12x10_los7_cnn": {
+      "train_max_abs_x": 5.0,
+      "train_max_abs_s": 158.26377868652344,
+      "train_max_abs_logit": 6.8481268882751465,
+      "test_max_abs_logit": 5.959575176239014
+    },
+    "mimic4_12x10_los7_lr": {
+      "train_max_abs_logit": 4.027563095092773,
+      "test_max_abs_logit": 3.780888319015503
+    },
+    "mimic4_12x5_los7_cnn": {
+      "train_max_abs_x": 5.0,
+      "train_max_abs_s": 158.26377868652344,
+      "train_max_abs_logit": 7.176469326019287,
+      "test_max_abs_logit": 7.296440124511719
+    },
+    "mimic4_12x5_los7_lr": {
+      "train_max_abs_logit": 4.6367363929748535,
+      "test_max_abs_logit": 4.574240684509277
+    }
+  },
+  "bfv_recommendations": {
+    "max_train_cnn_logit": 22.22057342529297,
+    "max_train_lr_logit": 5.6239776611328125,
+    "safe_cnn_logit_bound_1_5x": 33.33086013793945,
+    "legacy_cnn_headroom": 16.0,
+    "recommended_openfhe_bfv": {
+      "standard_tuned": {
+        "sx": 64,
+        "sw": 64,
+        "t_bits": 45,
+        "headroom": "~1.6e4"
+      },
+      "precise_tuned": {
+        "sx": 128,
+        "sw": 128,
+        "t_bits": 55,
+        "headroom": "~5.2e5"
+      },
+      "note": "In OpenFHE BFV, verify (log2(Q), N) against HE Security Standard 128-bit bounds (N=8192 <=218b, N=16384 <=438b, N=32768 <=881b)."
+    }
+  }
+}

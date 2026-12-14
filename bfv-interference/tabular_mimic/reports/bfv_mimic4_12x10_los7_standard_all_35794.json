@@ -1,0 +1,63 @@
+{
+  "scheme": "BFV",
+  "tag": "mimic4_12x10_los7",
+  "dataset": "mimic4",
+  "grid": [
+    12,
+    10
+  ],
+  "preset": "standard",
+  "split": "all",
+  "threshold": 0.5099999999999999,
+  "sec_per_patient_wall": 0.00028264719713744674,
+  "total_sec": 10.117073774337769,
+  "workers": 8,
+  "n": 35794,
+  "auroc_plain": 0.7815415785337178,
+  "auroc_enc": 0.7782964860672481,
+  "acc_plain": 0.7466335139967593,
+  "acc_enc": 0.7467173269263006,
+  "logit_err_mean": 0.11860175129516788,
+  "logit_err_max": 2.600634753704071,
+  "err_signed_mean": -0.07142255917123232,
+  "class_flips": 927,
+  "flip_rate": 0.025898195228250546,
+  "per_split": {
+    "test": {
+      "n": 5369,
+      "auroc_plain": 0.785222650254537,
+      "auroc_enc": 0.7822358520761366,
+      "acc_plain": 0.749860309182343,
+      "acc_enc": 0.7517228534177687,
+      "logit_err_mean": 0.11955354082132545,
+      "logit_err_max": 2.600634753704071,
+      "err_signed_mean": -0.07156699598196344,
+      "class_flips": 144,
+      "flip_rate": 0.026820636990128516
+    },
+    "train": {
+      "n": 25056,
+      "auroc_plain": 0.7816709813267362,
+      "auroc_enc": 0.7779360857063473,
+      "acc_plain": 0.7470466155810983,
+      "acc_enc": 0.7466475095785441,
+      "logit_err_mean": 0.11856734851853372,
+      "logit_err_max": 2.588264584541321,
+      "err_signed_mean": -0.07146625504097491,
+      "class_flips": 646,
+      "flip_rate": 0.025782247765006386
+    },
+    "val": {
+      "n": 5369,
+      "auroc_plain": 0.7771909230923414,
+      "auroc_enc": 0.775804166911456,
+      "acc_plain": 0.741478860122928,
+      "acc_enc": 0.7420376233935556,
+      "logit_err_mean": 0.11781051233174926,
+      "logit_err_max": 2.5804229974746704,
+      "err_signed_mean": -0.07107420287600308,
+      "class_flips": 137,
+      "flip_rate": 0.025516856025330603
+    }
+  }
+}

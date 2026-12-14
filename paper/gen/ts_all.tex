@@ -1,0 +1,16 @@
+\begin{table}[t]\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\caption{Legacy TenSEAL: class flips over the whole cohort (every sample encrypted), as a check beyond the test split.}\label{tab:ts_all}
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{@{}lrrrrrr@{}}\toprule
+\textbf{Task (all samples)} & \textbf{CKKS P} & \textbf{BFV P} & \textbf{Hyb. P} & \textbf{CKKS S} & \textbf{BFV S} & \textbf{Hyb. S}\\\midrule
+MIMIC-IV 12$\times$10 CNN & 1 & 205 & 1 & 47 & 927 & 37\\
+MIMIC-IV 12$\times$10 LR & 1 & 333 & 0 & 59 & 1510 & 46\\
+MIMIC-IV 12$\times$5 CNN & 0 & 178 & 0 & 143 & 778 & 151\\
+MIMIC-IV 12$\times$5 LR & 0 & 319 & 1 & 93 & 1499 & 85\\
+MIMIC-III 12$\times$10 CNN & 1 & 157 & 0 & 52 & 713 & 61\\
+MIMIC-III 12$\times$10 LR & 1 & 221 & 0 & 40 & 926 & 35\\
+MIMIC-III 12$\times$5 CNN & 1 & 127 & 0 & 82 & 540 & 97\\
+MIMIC-III 12$\times$5 LR & 0 & 230 & 0 & 21 & 916 & 51\\
+Malaria CNN & 0 & 452 & 0 & 33 & 1231 & 28\\
+Malaria LR & 0 & 949 & 0 & 19 & 5640 & 26\\
+\bottomrule\end{tabular}\end{adjustbox}
+\end{table}

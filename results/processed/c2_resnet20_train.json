@@ -1,0 +1,8 @@
+{
+  "model": "ResNet-20",
+  "dataset": "CIFAR-10",
+  "epochs": 60,
+  "test_samples": 10000,
+  "plaintext_test_acc": 0.9137,
+  "train_time_s": 1573.9
+}

@@ -1,0 +1,16 @@
+# Core scientific & ML stack
+numpy>=1.26.0
+pandas>=2.2.0
+scipy>=1.12.0
+scikit-learn>=1.5.0
+torch>=2.2.0
+torchvision>=0.17.0
+pillow>=10.0.0
+matplotlib>=3.8.0
+psutil>=5.9.0
+
+# Legacy baseline HE library (Windows / TenSEAL)
+tenseal==0.3.17
+
+# Unified FHE library (WSL Ubuntu 24.04 / Linux x86_64)
+# Install inside Ubuntu 24.04 venv: pip install openfhe==1.6.1.0.24.4

@@ -1,0 +1,4 @@
+task,scheme,n,ms_per_sample,max_err
+malaria_28_lr_persample_500,CKKS_standard,500,100.264,7.2467661589303844e-06
+malaria_28_lr_persample_500,BFV_precise_tuned,500,301.674,0.4531886577606201
+malaria_28_lr_persample_500,BGV_precise,500,98.632,0.9978815317153931

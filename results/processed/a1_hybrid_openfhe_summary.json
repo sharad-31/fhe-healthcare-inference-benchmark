@@ -1,0 +1,40 @@
+[
+  {
+    "task": "malaria_28_cnn",
+    "n_samples": 256,
+    "num_slots": 32,
+    "p_fhew": 8,
+    "B_bound": 4.0,
+    "lut_bin_width": 1.0,
+    "keygen_s": 4.578,
+    "switch_ms_per_sample": 1.878,
+    "boot_sign_ms_per_sample": 471.367,
+    "boot_sig_ms_per_sample": 475.088,
+    "flips_sign": 52,
+    "n_near_threshold_bin": 78,
+    "flips_inside_threshold_bin": 46,
+    "acc_plain": 0.625,
+    "acc_fhew_sign": 0.4609,
+    "auroc_fhew_sig": NaN,
+    "rss_MB": 5135.1
+  },
+  {
+    "task": "mimic4_12x10_cnn",
+    "n_samples": 256,
+    "num_slots": 32,
+    "p_fhew": 8,
+    "B_bound": 4.0,
+    "lut_bin_width": 1.0,
+    "keygen_s": 2.791,
+    "switch_ms_per_sample": 1.621,
+    "boot_sign_ms_per_sample": 456.883,
+    "boot_sig_ms_per_sample": 451.124,
+    "flips_sign": 45,
+    "n_near_threshold_bin": 69,
+    "flips_inside_threshold_bin": 41,
+    "acc_plain": 0.7305,
+    "acc_fhew_sign": 0.6484,
+    "auroc_fhew_sig": 0.7286,
+    "rss_MB": 5182.4
+  }
+]

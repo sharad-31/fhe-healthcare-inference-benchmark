@@ -1,0 +1,25 @@
+\begin{table}[t]\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\caption{Legacy TenSEAL CKKS on the eight tabular configurations (8 workers). Errors are over the whole cohort. ``In band'' counts test stays whose plaintext logit lies within the test-split maximum error of the threshold. (Flip counts repeat Table~\ref{tab:ts_flips} for CKKS and are kept here next to the band counts.)}\label{tab:ts_ckks}
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{@{}llllrrrlr@{}}\toprule
+\textbf{Config.} & \textbf{Model} & \textbf{Preset} & \textbf{Test flips} & \textbf{In band} & \textbf{Max $|\Delta z|$} & \textbf{Mean $|\Delta z|$} & \textbf{AUROC plain$\rightarrow$enc} & \textbf{ms/pat.}\\\midrule
+MIMIC-III 12$\times$10 & LR & precise & 0 / 3,380 & 0 & $2.0\times10^{-5}$ & $7.8\times10^{-6}$ & 0.6853 $\rightarrow$ 0.6853 & 31\\
+MIMIC-III 12$\times$10 & LR & standard & 6 / 3,380 & 23 & $6.4\times10^{-3}$ & $2.9\times10^{-3}$ & 0.6853 $\rightarrow$ 0.6854 & 10\\
+MIMIC-III 12$\times$10 & CNN & precise & 0 / 3,380 & 0 & $8.5\times10^{-5}$ & $2.2\times10^{-5}$ & 0.6924 $\rightarrow$ 0.6924 & 136\\
+MIMIC-III 12$\times$10 & CNN & standard & 8 / 3,380 & 28 & $1.2\times10^{-2}$ & $5.3\times10^{-3}$ & 0.6924 $\rightarrow$ 0.6923 & 35\\
+\midrule
+MIMIC-III 12$\times$5 & LR & precise & 0 / 3,380 & 0 & $1.7\times10^{-5}$ & $5.3\times10^{-6}$ & 0.6370 $\rightarrow$ 0.6370 & 30\\
+MIMIC-III 12$\times$5 & LR & standard & 6 / 3,380 & 14 & $2.7\times10^{-3}$ & $1.8\times10^{-3}$ & 0.6370 $\rightarrow$ 0.6370 & 10\\
+MIMIC-III 12$\times$5 & CNN & precise & 0 / 3,380 & 0 & $9.1\times10^{-5}$ & $2.3\times10^{-5}$ & 0.6417 $\rightarrow$ 0.6417 & 116\\
+MIMIC-III 12$\times$5 & CNN & standard & 14 / 3,380 & 46 & $1.1\times10^{-2}$ & $4.8\times10^{-3}$ & 0.6417 $\rightarrow$ 0.6417 & 31\\
+\midrule
+MIMIC-IV 12$\times$10 & LR & precise & 1 / 5,369 & 1 & $3.2\times10^{-5}$ & $1.4\times10^{-5}$ & 0.7741 $\rightarrow$ 0.7741 & 32\\
+MIMIC-IV 12$\times$10 & LR & standard & 12 / 5,369 & 50 & $6.0\times10^{-3}$ & $2.9\times10^{-3}$ & 0.7741 $\rightarrow$ 0.7740 & 14\\
+MIMIC-IV 12$\times$10 & CNN & precise & 0 / 5,369 & 0 & $8.6\times10^{-5}$ & $2.2\times10^{-5}$ & 0.7852 $\rightarrow$ 0.7852 & 152\\
+MIMIC-IV 12$\times$10 & CNN & standard & 7 / 5,369 & 52 & $1.6\times10^{-2}$ & $5.0\times10^{-3}$ & 0.7852 $\rightarrow$ 0.7852 & 49\\
+\midrule
+MIMIC-IV 12$\times$5 & LR & precise & 0 / 5,369 & 1 & $1.9\times10^{-5}$ & $7.6\times10^{-6}$ & 0.6874 $\rightarrow$ 0.6874 & 39\\
+MIMIC-IV 12$\times$5 & LR & standard & 20 / 5,369 & 55 & $8.0\times10^{-3}$ & $3.7\times10^{-3}$ & 0.6874 $\rightarrow$ 0.6874 & 13\\
+MIMIC-IV 12$\times$5 & CNN & precise & 0 / 5,369 & 1 & $1.1\times10^{-4}$ & $1.8\times10^{-5}$ & 0.7049 $\rightarrow$ 0.7049 & 131\\
+MIMIC-IV 12$\times$5 & CNN & standard & 17 / 5,369 & 84 & $1.8\times10^{-2}$ & $8.0\times10^{-3}$ & 0.7049 $\rightarrow$ 0.7047 & 40\\
+\bottomrule\end{tabular}\end{adjustbox}
+\end{table}

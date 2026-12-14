@@ -1,0 +1,70 @@
+{
+  "scheme": "BFV",
+  "tag": "malaria_28",
+  "dataset": "malaria",
+  "model": "lr",
+  "poly": 5,
+  "preset": "deep",
+  "split": "all",
+  "sec_per_patient_wall": 1.5054669848321718,
+  "total_sec": 41487.65916800499,
+  "workers": 8,
+  "poly_interval": 5.905176162719727,
+  "poly_coefs": [
+    0.2182977295481214,
+    -0.008025111270143454,
+    0.00012454115056798463
+  ],
+  "n": 27558,
+  "auroc_plain": 0.7360649002918933,
+  "auroc_enc": 0.5059552301256265,
+  "acc_plain": 0.6315770375208651,
+  "acc_enc": 0.5,
+  "err_mean": 0.5091611783268125,
+  "err_max": 1.0158463685312729,
+  "err_signed_mean": -0.5091611783268125,
+  "class_flips": 21352,
+  "acc_enc_calibrated": 0.5,
+  "class_flips_calibrated": 21352,
+  "per_split": {
+    "train": {
+      "n": 19324,
+      "auroc_plain": 0.724930928695511,
+      "auroc_enc": 0.5078662578797366,
+      "acc_plain": 0.6264748499275512,
+      "acc_enc": 0.5029496998551025,
+      "err_mean": 0.49693057375397137,
+      "err_max": 1.0156042974253685,
+      "err_signed_mean": -0.49693057375397137,
+      "class_flips": 14667,
+      "acc_enc_calibrated": 0.5029496998551025,
+      "class_flips_calibrated": 14667
+    },
+    "val": {
+      "n": 4155,
+      "auroc_plain": 0.7145129102974506,
+      "auroc_enc": 0.5005043519627881,
+      "acc_plain": 0.6113116726835138,
+      "acc_enc": 0.5121540312876053,
+      "err_mean": 0.5283812994810143,
+      "err_max": 0.9947292495371254,
+      "err_signed_mean": -0.5283812994810143,
+      "class_flips": 3418,
+      "acc_enc_calibrated": 0.5121540312876053,
+      "class_flips_calibrated": 3418
+    },
+    "test": {
+      "n": 4079,
+      "auroc_plain": 0.8066196416396898,
+      "auroc_enc": 0.5021727317524284,
+      "acc_plain": 0.6763912723706791,
+      "acc_enc": 0.4736455013483697,
+      "err_mean": 0.5475246496114091,
+      "err_max": 1.0158463685312729,
+      "err_signed_mean": -0.5475246496114091,
+      "class_flips": 3267,
+      "acc_enc_calibrated": 0.4736455013483697,
+      "class_flips_calibrated": 3267
+    }
+  }
+}

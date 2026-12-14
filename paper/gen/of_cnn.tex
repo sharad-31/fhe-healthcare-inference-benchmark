@@ -1,0 +1,25 @@
+\begin{table}[t]\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\caption{OpenFHE batched inference, five CNN tasks. Flips and errors are for the test split; $\Delta z$ is the logit error; time per sample is over all splits.}\label{tab:of_cnn}
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{@{}llrrrrrrr@{}}\toprule
+\textbf{Task} & \textbf{Scheme} & \textbf{Flips} & \textbf{Share} & \textbf{Max $|\Delta z|$} & \textbf{Mean $|\Delta z|$} & \textbf{AUROC pl.} & \textbf{AUROC enc.} & \textbf{ms/smp}\\\midrule
+NIH Malaria $28{\times}28$ ($n_{test}{=}4{,}079$) & CKKS (standard) & 0 & 0.0\% & $7.74\times10^{-5}$ & $1.07\times10^{-5}$ & 0.8568 & 0.8568 & 7.730\\
+ & BFV (precise, tuned) & 155 & 3.8\% & 1.860 & 0.162 & 0.8568 & 0.8544 & 3.602\\
+ & BGV (precise) & 325 & 8.0\% & 1.960 & 0.373 & 0.8568 & 0.8558 & 4.538\\
+\midrule
+MIMIC-III $12{\times}10$ ($n_{test}{=}3{,}380$) & CKKS (standard) & 0 & 0.0\% & $5.60\times10^{-5}$ & $5.23\times10^{-6}$ & 0.6924 & 0.6924 & 0.791\\
+ & BFV (precise, tuned) & 94 & 2.8\% & 1.232 & 0.074 & 0.6924 & 0.6897 & 0.713\\
+ & BGV (precise) & 198 & 5.9\% & 2.297 & 0.142 & 0.6924 & 0.6828 & 0.633\\
+\midrule
+MIMIC-III $12{\times}5$ ($n_{test}{=}3{,}380$) & CKKS (standard) & 0 & 0.0\% & $2.38\times10^{-5}$ & $4.20\times10^{-6}$ & 0.6417 & 0.6417 & 0.468\\
+ & BFV (precise, tuned) & 73 & 2.2\% & 0.882 & 0.047 & 0.6417 & 0.6411 & 0.565\\
+ & BGV (precise) & 98 & 2.9\% & 1.100 & 0.076 & 0.6417 & 0.6377 & 0.362\\
+\midrule
+MIMIC-IV $12{\times}10$ ($n_{test}{=}5{,}369$) & CKKS (standard) & 0 & 0.0\% & $3.50\times10^{-5}$ & $5.33\times10^{-6}$ & 0.7852 & 0.7852 & 0.920\\
+ & BFV (precise, tuned) & 144 & 2.7\% & 2.601 & 0.120 & 0.7852 & 0.7822 & 0.669\\
+ & BGV (precise) & 266 & 5.0\% & 1.917 & 0.178 & 0.7852 & 0.7770 & 0.579\\
+\midrule
+MIMIC-IV $12{\times}5$ ($n_{test}{=}5{,}369$) & CKKS (standard) & 0 & 0.0\% & $2.44\times10^{-5}$ & $4.11\times10^{-6}$ & 0.7049 & 0.7049 & 0.528\\
+ & BFV (precise, tuned) & 140 & 2.6\% & 0.564 & 0.053 & 0.7049 & 0.7041 & 0.559\\
+ & BGV (precise) & 300 & 5.6\% & 2.070 & 0.102 & 0.7049 & 0.7033 & 0.379\\
+\bottomrule\end{tabular}\end{adjustbox}
+\end{table}

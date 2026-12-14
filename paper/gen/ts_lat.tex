@@ -1,0 +1,13 @@
+\begin{table}[t]\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\caption{Legacy TenSEAL: wall-clock ms per image on the image tasks, per-sample runs with 8 workers (BFV CNN rows are batched with $B{=}N$). Entries are precise / standard presets unless marked.}\label{tab:ts_lat}
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{@{}lrrr@{}}\toprule
+\textbf{Variant (all samples, 8 workers)} & \textbf{CKKS prec. / std.} & \textbf{BFV prec. / std.} & \textbf{Hybrid prec. / std.}\\\midrule
+CNN, exact logit (BFV batched) & 79.4 / 21.9 & 8.9 / 2.9 & 89.7 / 23.5\\
+LR, exact logit & 42.1 / 13.0 & 168.8 / 23.2 & 52.1 / 19.3\\
+LR, poly-3 sigmoid & -- / 14.3 & 197.0 / -- & --\\
+LR, poly-5 sigmoid & 49.1 / -- & 1505.5 (deep) & --\\
+LR, PBS sigmoid & -- & -- & 57.8 / 18.4\\
+CNN decision (test split; deep / deep / std.) & 195.7 & 308.1 & 33.5\\
+LR decision (test split; deep / deep / std.) & 119.8 & 1447.4 & 25.8\\
+\bottomrule\end{tabular}\end{adjustbox}
+\end{table}

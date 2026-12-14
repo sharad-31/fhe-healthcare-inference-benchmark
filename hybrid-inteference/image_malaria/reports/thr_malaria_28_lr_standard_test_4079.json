@@ -1,0 +1,19 @@
+{
+  "scheme": "HYBRID_CKKS_TFHE",
+  "tag": "malaria_28",
+  "dataset": "malaria",
+  "model": "lr",
+  "preset": "standard",
+  "split": "test",
+  "threshold_logit": -0.5753641449035622,
+  "scale": 6.509308338165283,
+  "n_overflow": 0,
+  "workers": 8,
+  "sec_per_patient_wall": 0.025785714512100464,
+  "total_sec": 105.17992949485779,
+  "n": 4079,
+  "class_flips": 24,
+  "acc_plain": 0.6763912723706791,
+  "acc_enc": 0.6749203236087277,
+  "saturated_fraction": 1.0
+}

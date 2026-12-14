@@ -1,0 +1,17 @@
+\begin{table}[t]\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\caption{Legacy TenSEAL: encrypted decision on Malaria (sign polynomial in CKKS and BFV, emulated PBS in the hybrid). Overflow counts are over the test split for per-sample rows and over all images for batched rows. Times are per image (8 workers per-sample; 2 workers batched).}\label{tab:ts_dec}
+\begin{adjustbox}{max width=\textwidth}\begin{tabular}{@{}llrrrrr@{}}\toprule
+\textbf{Run} & \textbf{Scheme (preset, iterations)} & \textbf{Test flips} & \textbf{Acc. enc.} & \textbf{Saturated} & \textbf{Overflow} & \textbf{ms/img}\\\midrule
+CNN per-sample & CKKS (deep, 2) & 0 & 0.7796 & 0.1\% & 0 & 195.7\\
+LR per-sample & CKKS (deep, 2) & 0 & 0.6764 & 0.9\% & 0 & 119.8\\
+CNN per-sample & BFV (deep, 1) & 2488 & 0.4736 & 0.0\% & 0 & 308.1\\
+LR per-sample & BFV (deep, 1) & 812 & 0.5264 & 0.0\% & 0 & 1447.4\\
+CNN per-sample & Hybrid (standard, PBS) & 100 & 0.7747 & 100.0\% & 0 & 33.5\\
+LR per-sample & Hybrid (standard, PBS) & 24 & 0.6749 & 100.0\% & 0 & 25.8\\
+CNN, scale max (batched) & CKKS (deep, 2) & 0 & 0.7796 & 0.1\% & 0 & 7.8\\
+CNN, scale p99 (batched) & CKKS (deep, 2) & 4 & 0.7786 & 6.1\% & 54 & 8.0\\
+CNN, scale p95 (batched) & CKKS (deep, 2) & 18 & 0.7757 & 23.0\% & 281 & 7.7\\
+CNN, scale p95 (batched) & BFV (deep, 1) & 1645 & 0.5195 & 10.9\% & 281 & 47.40\\
+CNN, scale max (batched) & Hybrid (standard, PBS) & 19 & 0.7794 & 100.0\% & 0 & 6.08\\
+\bottomrule\end{tabular}\end{adjustbox}
+\end{table}
